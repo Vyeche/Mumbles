@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in Mumbles doesn't work the way the README says.
+title: "Bug: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Start in plain words; the technical bits go at the bottom.
+        Please leave out anything private, such as what you said.
+  - type: textarea
+    id: plain
+    attributes:
+      label: In plain words
+      description: What goes wrong, and what you expected instead.
+      placeholder: "When I let go of the mic key, the badge stays on Working on it…"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Hold the mic key and talk
+        2. Let go
+        3. Nothing is typed
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - "Installing"
+        - "The Vibe Key isn't found"
+        - "Listening, or the words are wrong"
+        - "Typing the words"
+        - "The knob, or taking back"
+        - "The badge, or Byte"
+        - "The top bar icon"
+        - "The settings"
+        - "NineLives"
+        - "Something else"
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Linux, desktop and keyboard layout
+      placeholder: "Pop!_OS 24.04, COSMIC, US keyboard"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What Mumbles says in a terminal
+      description: Quit Mumbles, start it with `mumbles` in a terminal, and copy what it prints. It never prints your words.
+      render: text

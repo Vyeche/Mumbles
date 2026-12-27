@@ -1,0 +1,22 @@
+# Release Drafter: keeps a draft of the next release's notes, from merged pull requests and their
+# labels (settings in .github/release-drafter.yml). It only drafts: the maintainer edits, tags and
+# publishes. Runs on pushes to main only, never on a pull request's code.
+name: Release Drafter
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7  # v8.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -1,0 +1,28 @@
+# What changed from Typist
+
+Mumbles started from [OmiroAI/ulanzi-vibekey](https://github.com/OmiroAI/ulanzi-vibekey) version 0.2.0, commit `007fd4b`.
+
+**Fixed**
+- Characters without a key (é, —) made it press Enter, which could send a half-finished message. They are now swapped for plain ones or left out.
+- The words you spoke were printed, and so ended up in the system log when run as a service.
+- The device rule let every account on the computer read the keypad. Now it is only the person logged in.
+- The mic key as it comes from the factory (Super+H) wasn't recognised, and it switched windows on COSMIC.
+- The 24-byte header from `pw-record` was heard as sound.
+
+**Added**
+- ✗ takes back the last phrase, or cancels a recording.
+- The knob moves the cursor and erases, by letters or words.
+- A badge on every screen, with a sound meter and hints.
+- An app menu entry, an icon in the top bar, and only one copy at a time.
+- Tests.
+
+**Added in 0.2.0**
+- Byte, on the badge, in the top bar and in the new settings window.
+- Smooth movement, colours, sound meters, celebrations, bedtime and soft sounds.
+- A language setting, which makes it about twice as fast.
+- Words go back to NineLives if you started talking there, and the knob erases whole words there.
+- `mumbles --toggle`, start at login, a sponsor button, and counts that need a yes and stay on the computer.
+
+**Different defaults:** speech is handled on this computer, on the processor, with the `large-v3-turbo` model.
+
+**Left out:** the Windows and Mac packaging, the `.deb`, and the background service.

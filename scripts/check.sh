@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Everything a change has to pass, here and on GitHub: bash scripts/check.sh
+# No Vibe Key, screen or speech model needed. No keys are pressed.
+set -uo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+python="${PYTHON:-.venv/bin/python}"
+[ -x "$python" ] || { echo "No $python: run ./install.sh first, or set PYTHON." >&2; exit 2; }
+failed=0
+bad() { echo "FAILED: $1"; [ -z "${2:-}" ] || printf '%s\n' "$2" | sed 's/^/  /'; failed=1; }
+
+"$python" -m compileall -q src tests tools || bad "Python syntax"
+for script in install.sh mumbles; do sh -n "$script" || bad "$script: shell syntax"; done
+for script in scripts/*.sh; do bash -n "$script" || bad "$script: shell syntax"; done
+
+files() { git ls-files --cached --others --exclude-standard | while IFS= read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done; }
+hits="$(files | xargs -0 grep -nIE '/home/[a-z][a-z0-9_-]+/|/Users/[A-Za-z]' -- | grep -v '^scripts/check.sh:' || true)"
+[ -z "$hits" ] || bad "someone's home folder is in the files" "$hits"
+hits="$(grep -nE '^[[:space:]-]*uses:' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}([[:space:]]|$)' || true)"
+[ -z "$hits" ] || bad "an action isn't pinned to a commit" "$hits"
+hits="$(grep -lE 'actions/checkout' .github/workflows/{tripwire,welcome}.yml || true)"
+[ -z "$hits" ] || bad "these run with more rights, so they must never check out code" "$hits"
+hits="$(files | xargs -0 -I{} find {} -size +3M || true)"
+[ -z "$hits" ] || bad "files over 3 MB" "$hits"
+
+logs="$(mktemp -d)"; trap 'rm -rf "$logs"' EXIT
+for test in tests/test_*.py; do
+  ( "$python" -W ignore "$test" > "$logs/$(basename "$test")" 2>&1 || touch "$logs/$(basename "$test").failed" ) &
+done
+wait
+for test in tests/test_*.py; do
+  log="$logs/$(basename "$test")"
+  if [ -e "$log.failed" ]; then bad "$test" "$(tail -40 "$log")"; else echo "ok: $test ($(grep -oE '^Ran [0-9]+ tests?' "$log"))"; fi
+done
+[ "$failed" = 0 ] && echo "All good."
+exit "$failed"

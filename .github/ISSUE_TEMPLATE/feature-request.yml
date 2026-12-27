@@ -1,0 +1,25 @@
+name: Idea or feature request
+description: Something Mumbles could do better or do next.
+title: "Idea: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: plain
+    attributes:
+      label: In plain words
+      description: What you'd be able to do, in a sentence or two anyone could follow.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The situation, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: technical
+    attributes:
+      label: Technical details
+      description: Ideas for how it could work, links, related issues.
