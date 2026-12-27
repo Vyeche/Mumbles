@@ -22,6 +22,11 @@ hits="$(grep -lE 'actions/checkout' .github/workflows/{tripwire,welcome}.yml || 
 hits="$(files | xargs -0 -I{} find {} -size +3M || true)"
 [ -z "$hits" ] || bad "files over 3 MB" "$hits"
 
+hits="$(files | LC_ALL=C.UTF-8 xargs -0 grep -nIP '[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2069}\x{FEFF}]' -- | cut -c1-120 || true)"
+[ -z "$hits" ] || bad "invisible characters, which can hide what a line really does" "$hits"
+hits="$(files | xargs -0 -I{} find {} -type l || true)"
+[ -z "$hits" ] || bad "links to other files" "$hits"
+
 logs="$(mktemp -d)"; trap 'rm -rf "$logs"' EXIT
 for test in tests/test_*.py; do
   ( "$python" -W ignore "$test" > "$logs/$(basename "$test")" 2>&1 || touch "$logs/$(basename "$test").failed" ) &
