@@ -1,7 +1,7 @@
 # Mumbles Gauntlet: every pull request and every push to main is tested the same way.
 #
 #   lint      actionlint over these workflows
-#   check     scripts/check.sh: syntax, personal data, unpinned actions, and all the tests. The tests use
+#   check     scripts/check.sh: syntax, passwords and keys, personal data, unpinned actions, and all the tests. The tests use
 #             a stand-in for the Vibe Key and the keyboard, and need no screen and no speech model.
 #   required  fails if any lane above failed: the one check main needs, next to the Tripwire
 #   guard     HOL Guard's repository scan, attestation and public verification. Only on pushes to
@@ -88,7 +88,7 @@ jobs:
       attestations: write
       artifact-metadata: write
       security-events: write
-    uses: hashgraph-online/hol-guard/.github/workflows/guarded-repository.yml@f590c7d61400ff6553cf0bcc03a72e9694f69048
+    uses: hashgraph-online/hol-guard/.github/workflows/guarded-repository.yml@a72456acf9a16c461fc6d0a67ce34856fbd52f0e  # v3.61.0
     with:
       profile: strict-security
       fail_on_severity: critical

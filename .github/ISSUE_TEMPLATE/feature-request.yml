@@ -1,8 +1,8 @@
-name: Idea or feature request
-description: Something Mumbles could do better or do next.
+name: New feature
+description: Something Mumbles can't do yet.
 title: "Idea: "
 labels:
-  - enhancement
+  - feature
 body:
   - type: textarea
     id: plain

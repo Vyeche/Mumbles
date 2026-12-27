@@ -8,6 +8,10 @@ categories:
   - title: "New"
     semver-increment: minor
     when:
+      label: feature
+  - title: "Better"
+    semver-increment: minor
+    when:
       label: enhancement
   - title: "Fixes"
     when:

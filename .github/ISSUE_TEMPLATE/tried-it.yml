@@ -1,0 +1,31 @@
+name: I tried it
+description: Tell us how Mumbles runs on your system. "It just works" helps too.
+title: "Tried it on: "
+labels:
+  - "area: desktops"
+  - no code needed
+body:
+  - type: input
+    id: system
+    attributes:
+      label: Linux, desktop and keyboard layout
+      placeholder: "Fedora 43, GNOME, German keyboard"
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: Installing
+        - label: Holding the key, talking, and the words appear
+        - label: Taking back a phrase with ✗
+        - label: The knob moves and erases
+        - label: The badge shows, with Byte
+        - label: The top bar icon and the settings
+        - label: It starts at login
+  - type: textarea
+    id: notes
+    attributes:
+      label: What didn't work, or was odd?
+      description: Please leave out anything private, such as what you said.

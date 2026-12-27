@@ -1,0 +1,25 @@
+# A pause for merging during a release, as its own clearly named check, so a red mark then is
+# never mistaken for a fault in the pull request. The maintainer switches it on with the
+# repository variable MERGE_FREEZE=on (Settings, Secrets and variables, Actions, Variables).
+# The same as in Audra and Lumina.
+name: Merge freeze
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  freeze:
+    name: merge freeze (maintainer)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - env:
+          FREEZE: ${{ vars.MERGE_FREEZE }}
+        run: |
+          if [ "$FREEZE" = on ]; then
+            echo "::warning::Merging is paused for a release. Nothing is wrong with this pull request."
+            exit 1
+          fi
+          echo "No merge freeze."

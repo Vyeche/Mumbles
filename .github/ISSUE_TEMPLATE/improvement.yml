@@ -1,0 +1,25 @@
+name: Improvement
+description: Something Mumbles already does, but could do better.
+title: "Better: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: plain
+    attributes:
+      label: In plain words
+      description: What you'd change, and what would be nicer about it.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The situation, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: technical
+    attributes:
+      label: Technical details
+      description: Ideas for how it could work, links, related issues.
