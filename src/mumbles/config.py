@@ -147,6 +147,7 @@ class Config:
 
     def to_toml(self) -> str:
         """Export config template as TOML string."""
+        key = self.whisper_api_key or ''
         return f"""# Mumbles Configuration File
 
 [whisper]
@@ -155,7 +156,7 @@ mode = "{self.whisper_mode}"
 
 # Remote Whisper settings
 api_url = "{self.whisper_api_url}"
-# api_key = "{self.whisper_api_key or ''}"
+# api_key = "{key}"
 model = "{self.whisper_model}"
 prompt = "{self.whisper_prompt}"
 # language = "en"

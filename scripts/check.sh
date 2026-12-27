@@ -16,10 +16,10 @@ files() { git ls-files --cached --others --exclude-standard | while IFS= read -r
 hits="$(files | xargs -0 grep -nIE '/home/[a-z][a-z0-9_-]+/|/Users/[A-Za-z]' -- | grep -v '^scripts/check.sh:' || true)"
 [ -z "$hits" ] || bad "someone's home folder is in the files" "$hits"
 # Passwords and keys: only the file and line are shown, never the find itself
-secret='gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}|glpat-[A-Za-z0-9_-]{20,}|(AKIA|ASIA)[0-9A-Z]{16}'
-secret+='|sk-[A-Za-z0-9_-]{32,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[A-Za-z0-9_-]{35}|hf_[A-Za-z0-9]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY'
-secret+='|[a-z]+://[^/[:space:]:@"<>]+:[^/[:space:]@"<>]+@'
-hits="$(files | xargs -0 grep -nIE -e "$secret" -- | cut -d: -f1,2 | grep -v '^scripts/check.sh:' || true)"
+looks_like='gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}|glpat-[A-Za-z0-9_-]{20,}|(AKIA|ASIA)[0-9A-Z]{16}'
+looks_like+='|sk-[A-Za-z0-9_-]{32,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[A-Za-z0-9_-]{35}|hf_[A-Za-z0-9]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY'
+looks_like+='|[a-z]+://[^/[:space:]:@"<>]+:[^/[:space:]@"<>]+@'
+hits="$(files | xargs -0 grep -nIE -e "$looks_like" -- | cut -d: -f1,2 | grep -v '^scripts/check.sh:' || true)"
 [ -z "$hits" ] || bad "this looks like a password or a key: take it out, and make a new one" "$hits"
 hits="$(grep -nE '^[[:space:]-]*uses:' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}([[:space:]]|$)' || true)"
 [ -z "$hits" ] || bad "an action isn't pinned to a commit" "$hits"

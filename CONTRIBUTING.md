@@ -4,6 +4,8 @@ Thanks for helping! Everyone taking part follows the [Code of Conduct](CODE_OF_C
 
 **The most useful help right now:** trying Mumbles on something other than Pop!_OS with COSMIC and a US keyboard, and telling us what happened.
 
+Looking for something to start with? Here are the [good first issues](https://github.com/Vyeche/Mumbles/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), and [some need no code at all](https://github.com/Vyeche/Mumbles/issues?q=is%3Aissue+is%3Aopen+label%3A%22no+code+needed%22).
+
 ## Writing an issue or a pull request
 Start in plain words that anyone could follow. Technical details go at the bottom. Please never paste what you said to Mumbles.
 
