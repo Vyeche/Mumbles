@@ -72,7 +72,7 @@ It needs GTK's AppIndicator, which Pop!_OS already has. The settings window need
 
 ## Good to know
 
-- **Stay in your window until the words appear.** They go to whichever window is active (NineLives is the exception, see below). It takes about 2 seconds with a fast processor.
+- **Stay in your window until the words appear.** They go to whichever window is active (NineLives is the exception, see below). With a fast processor it takes about 2 to 3 seconds if you picked your language in the settings, and 4 to 5 if you did not.
 - **It never presses Enter by itself.** Accents and curly quotes become plain characters.
 - **✗ works by pressing Backspace** once for each letter it typed. Use it right after talking, before you type or click elsewhere.
 - **Mumbles can't see your text.** Holding the knob keeps erasing after the text is gone, which in a bulleted list can remove the list item too.
