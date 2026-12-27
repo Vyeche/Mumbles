@@ -26,6 +26,10 @@ SHOWN = [  # look, message, seconds since it appeared, other settings
     ("ninelives", M.MSG_DELETE_WORDS, 1.0, {}),
     ("day", M.MSG_NOTHING, 1.0, {}),
     ("grape", M.MSG_LETTERS, 40.0, {}),
+    ("pine", M.MSG_WORDS, 1.0, {}),
+    ("lake", badge_look.LISTENING, 1.0, {"meter": "stars"}),
+    ("sand", M.MSG_LETTERS, 1.0, {}),
+    ("rose", badge_look.LISTENING, 1.0, {"meter": "hearts"}),
 ]
 REST = [("ninelives", msg, 1.0, {}) for msg in (  # the others, with --rest
     M.MSG_READY, M.MSG_ALREADY, M.MSG_CANCELLED, M.MSG_UNDONE, M.MSG_NO_MIC, M.MSG_NO_KEYPAD, M.MSG_NO_SPEECH, M.MSG_NO_SERVER, M.MSG_LETTERS_ONLY,
