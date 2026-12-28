@@ -1,2 +1,6 @@
 # Ulanzi Vibe Key AU05: only the person logged in at this PC can use it (for Mumbles)
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="fff1", ATTRS{idProduct}=="00dd", TAG+="uaccess"
+# Its keys and knob, so Mumbles can hold them back from the desktop
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="fff1", ATTRS{idProduct}=="00dd", TAG+="uaccess"
+# Typing goes through a virtual keyboard. Every program of the person logged in can then make one.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

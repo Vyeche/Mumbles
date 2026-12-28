@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Gives Byte the red scarf and slightly shorter arms.
 
-Reads Vye's drawings in assets/byte/plain and writes assets/byte/byte-*.png. Then run
+Reads the pictures in assets/byte/plain and writes assets/byte/byte-*.png. Then run
 tools/make_byte.py. Needs the system's Python, for cairo:
 
     /usr/bin/python3 tools/dress_byte.py

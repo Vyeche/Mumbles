@@ -1,0 +1,197 @@
+namespace mumbles_blood
+
+// The same two questions as tools for AI agents, over MCP: one JSON message on each line.
+// Only the tools below exist, and nothing an agent sends is run, kept or written to a file.
+
+@derive(std.Json) pub struct Arguments { question: Option<str> }
+@derive(std.Json) pub struct Params { name: Option<str>, arguments: Option<Arguments>, protocolVersion: Option<str> }
+@derive(std.Json) pub struct Numbered { id: Option<std.json.Value> }
+@derive(std.Json) pub struct Request { id: Option<std.json.Value>, method: Option<str>, params: Option<Params> }
+
+/// Text as JSON writes it, quotes included.
+fn quoted(s: str) -> str { std.json.encode(s) }
+
+fn result(id: str, body: str) -> str { "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":$body}" }
+fn problem(id: str, code: str, text: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"id\":$id,\"error\":{\"code\":$code,\"message\":${quoted(text)}}}"
+}
+fn told(id: str, text: str, wrong: bool) -> str {
+    result(id, "{\"content\":[{\"type\":\"text\",\"text\":${quoted(text)}}],\"isError\":$wrong}")
+}
+
+fn tool(name: str, about: str) -> str {
+    let shape = "{\"type\":\"object\",\"properties\":{\"question\":{\"type\":\"string\",\"description\":\"At most three lines of 21 letters, about 55 in all. One line, plain letters.\"}},\"required\":[\"question\"]}"
+    "{\"name\":\"$name\",\"description\":${quoted(about)},\"inputSchema\":$shape}"
+}
+
+fn tools() -> str {
+    let a = tool("ask_person", "Shows a short question on the person's screen. They answer out loud, and you get their words. Waits up to two minutes. The words come from speech recognition and can be wrong: say back what you understood. Not for passwords or other secrets.")
+    let b = tool("ask_yes_or_no", "Like ask_person, for a yes or no. Answers yes, no or unclear, with the words. Treat unclear as no. Don't use it as the only check before something that can't be undone.")
+    "{\"tools\":[$a,$b]}"
+}
+
+/// What to tell an agent, and whether the question failed.
+pub fn answer_text(tool: str, reply: Reply) -> (str, bool) {
+    if reply.word != "answer" { return ("No answer (${reply.word}). ${reason(reply.word)}", true) }
+    if tool == "ask_person" { return ("They said: ${reply.said}", false) }
+    let short = match choice(reply.said) { .Yes => "yes", .No => "no", .Unclear => "unclear" }
+    ("$short. They said: ${reply.said}", false)
+}
+
+@derive(std.Json) pub struct Gone { requestId: Option<std.json.Value> }
+@derive(std.Json) pub struct Notice { method: Option<str>, params: Option<Gone> }
+
+/// What the agent has sent, up to the last whole line: a message may be cut inside a letter.
+fn so_far(waiting: std.bytes.Bytes) -> str {
+    let whole = std.bytes.Bytes.new()
+    let line = std.bytes.Bytes.new()
+    for b in waiting.view_of() {
+        line.push_byte(b)
+        if b == 10 { whole.push_bytes(line.view_of()); line.clear() }
+    }
+    try { whole.to_str()? } catch { std.Malformed { .. } => "?" }
+}
+
+/// Whether the agent took back request `id` in what it has sent since.
+pub fn taken_back(waiting: str, id: str) -> bool {
+    for line in waiting.lines() {
+        let .Ok(n) = try std.json.decode<Notice>(line) else { continue }
+        if (n.method ?? "") != "notifications/cancelled" { continue }
+        if n.params is .Some(p) { if p.requestId is .Some(which) { if std.json.encode(which) == id { return true } } }
+    }
+    false
+}
+
+/// Asks, and stops when the agent leaves or takes the question back: then the badge goes away too.
+/// What the agent sends meanwhile is kept in `waiting`.
+fn ask_while_wanted(path: str, name: str, mut waiting: std.bytes.Bytes, question: str, id: str) -> Option<Reply>
+    needs { std.sys.Unix, std.sys.Net, std.sys.Poll, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    if taken_back(so_far(waiting), id) { return .None }
+    let fd = std.sys.Unix.connect(path)?
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.send(fd, std.bytes.of_str("$name\t$question\n").view_of())?
+    let both = std.sys.Poll.open()?
+    std.sys.Poll.register_fd(mut both, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+    // Input from a file can't be waited for; then there is nobody to take it back either
+    let listening: Option<()> = try std.sys.Poll.register(mut both, 0, std.sys.Token { raw: 2 }, std.sys.Interest.of(.Readable))
+    let events: Vec<std.sys.PollEvent> = []
+    while true {
+        let _ = std.sys.Poll.wait(mut both, mut events, .None)?
+        let answered = false
+        let said = false
+        for e in events { if e.token.raw == 1 { answered = true } else { said = true } }
+        if answered { std.sys.Poll.close(mut both)?; return .Some(hear(fd)?) }
+        if said && listening.is_some() {
+            let got = std.sys.Stdio.read_in(mut waiting)?
+            if got == 0 || taken_back(so_far(waiting), id) { std.sys.Poll.close(mut both)?; return .None }
+        }
+    }
+    .None
+}
+
+/// The answer to one message, or nothing when it needs none.
+pub fn respond(line: str, path: str, name: str, mut waiting: std.bytes.Bytes) -> Option<str>
+    needs { std.sys.Unix, std.sys.Net, std.sys.Poll, std.sys.Stdio } {
+    let .Ok(r) = try std.json.decode<Request>(line) else {
+        // Answer to its own number when there is one, or the agent waits for ever
+        let .Ok(n) = try std.json.decode<Numbered>(line) else {
+            return .Some(problem("null", "-32700", "That is not a message I can read."))
+        }
+        let own = n.id ?? std.json.Value.Null
+        return .Some(problem(std.json.encode(own), "-32602", "Something in there has the wrong type."))
+    }
+    let .Some(raw) = r.id else { return .None }
+    let id = std.json.encode(raw)
+    let method = r.method ?? ""
+    match method {
+        "initialize" => {
+            let info = "\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"mumbles-ask\",\"version\":\"0.1.0\"}"
+            .Some(result(id, "{\"protocolVersion\":\"2025-06-18\",$info}"))
+        }
+        "ping" => .Some(result(id, "{}")),
+        "tools/list" => .Some(result(id, tools())),
+        "tools/call" => {
+            let .Some(p) = r.params else { return .Some(problem(id, "-32602", "Which tool?")) }
+            let which = p.name ?? ""
+            if which != "ask_person" && which != "ask_yes_or_no" {
+                return .Some(problem(id, "-32602", "There is no such tool."))
+            }
+            let .Some(given) = p.arguments else { return .Some(problem(id, "-32602", "The question is missing.")) }
+            let .Some(question) = given.question else { return .Some(problem(id, "-32602", "The question is missing.")) }
+            if question.contains("\n") || question.contains("\t") { return .Some(told(id, reason("unreadable"), true)) }
+            let asked: Option<Option<Reply>> = try ask_while_wanted(path, name, mut waiting, question, id)
+            let .Some(got) = asked else {
+                return .Some(told(id, "Mumbles isn't running, so nobody could be asked.", true))
+            }
+            let .Some(reply) = got else { return .None }  // nobody waits for it any more
+            let (text, wrong) = answer_text(which, reply)
+            .Some(told(id, text, wrong))
+        }
+        _ => .Some(problem(id, "-32601", "I don't know that one.")),
+    }
+}
+
+/// Reads messages until the agent closes the line.
+pub fn serve(path: str, name: str)
+    needs { std.sys.Unix, std.sys.Net, std.sys.Poll, std.sys.Stdio } fails { std.sys.IoError } {
+    let waiting = std.bytes.Bytes.new()
+    while true {
+        let line = std.bytes.Bytes.new()
+        let rest = std.bytes.Bytes.new()
+        let whole = false
+        for b in waiting.view_of() {
+            if whole { rest.push_byte(b) } else if b == 10 { whole = true } else { line.push_byte(b) }
+        }
+        if !whole {
+            let got = std.sys.Stdio.read_in(mut waiting)?
+            if got == 0 || waiting.len() > 100000 { return }
+            continue
+        }
+        waiting = rest
+        let text = try { line.to_str()? } catch { std.Malformed { .. } => "?" }  // not text: answered as unreadable
+        if text.trim().is_empty() { continue }
+        if respond(text, path, name, mut waiting) is .Some(out) { std.sys.Stdio.write_out("$out\n")? }
+    }
+}
+
+const HELP: str = "mumbles-ask NAME QUESTION            prints what the person said\nmumbles-ask --yes-no NAME QUESTION   prints yes, no or unclear\nmumbles-ask --mcp NAME               for AI agents that use MCP\n\nLeaves with 0 for an answer or a yes, 1 without an answer, 2 when used wrongly,\n3 for a no and 4 when it is unclear.\n"
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    // Only these: no files, no other programs, no clock.
+    provide { std.sys.Unix.Live, std.sys.Net.Live, std.sys.Poll.Live, std.sys.SystemEnv, std.sys.SystemStdio } {
+        let args = std.os.args()
+        let .Some(folder) = std.sys.Env.var("XDG_RUNTIME_DIR") else {
+            std.sys.Stdio.eprintln("XDG_RUNTIME_DIR is not set, so Mumbles can't be found. It is usually /run/user/1000.")
+            return 2
+        }
+        let path = "$folder/mumbles-ask.sock"
+        if args.len() == 2 && args[0] == "--mcp" { serve(path, args[1])?; return 0 }
+        let short = args.len() == 3 && args[0] == "--yes-no"
+        if !short && (args.len() != 2 || args[0].starts_with("--")) { std.sys.Stdio.eprintln(HELP); return 2 }
+        let at = if short { 1u64 } else { 0u64 }
+        let got: Option<Reply> = try ask(path, args[at], args[at + 1])
+        let .Some(reply) = got else {
+            std.sys.Stdio.eprintln("Mumbles isn't running.")
+            return 1
+        }
+        if reply.word != "answer" { std.sys.Stdio.eprintln("No answer (${reply.word}). ${reason(reply.word)}"); return 1 }
+        if !short { std.sys.Stdio.write_out("${reply.said}\n")?; return 0 }
+        match choice(reply.said) {
+            .Yes => { std.sys.Stdio.write_out("yes\n")?; 0 }
+            .No => { std.sys.Stdio.write_out("no\n")?; 3 }
+            .Unclear => { std.sys.Stdio.write_out("unclear\n")?; 4 }
+        }
+    }
+}
+
+test "an agent hears yes only for a clear yes" {
+    let (text, wrong) = answer_text("ask_yes_or_no", Reply { word: "answer", said: "Yes, but wait." })
+    assert text == "unclear. They said: Yes, but wait." && !wrong
+    let (none, failed) = answer_text("ask_yes_or_no", Reply { word: "skipped", said: "" })
+    assert none.starts_with("No answer (skipped)") && failed
+}
+
+test "a question is taken back only by its own number" {
+    let note = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":7,\"reason\":\"x\"}}\n"
+    assert taken_back(note, "7") && !taken_back(note, "8") && !taken_back("", "7")
+}

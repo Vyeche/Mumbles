@@ -174,6 +174,8 @@ class KeyboardEmulator:
             self._type_uinput(text)
         elif self.pynput_ctrl:
             self.pynput_ctrl.type(text)
+        else:
+            return 0  # no permission to type: see udev/
         return len(text)
 
     def _type_uinput(self, text: str):

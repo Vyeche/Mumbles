@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 
-from mumbles import badge_look, main
+from mumbles import badge_look, main, questions
 from mumbles.prefs import Prefs
 
 M = main
@@ -27,9 +27,9 @@ SHOWN = [  # look, message, seconds since it appeared, other settings
     ("day", M.MSG_NOTHING, 1.0, {}),
     ("grape", M.MSG_LETTERS, 40.0, {}),
     ("pine", M.MSG_WORDS, 1.0, {}),
-    ("lake", badge_look.LISTENING, 1.0, {"meter": "stars"}),
-    ("sand", M.MSG_LETTERS, 1.0, {}),
-    ("rose", badge_look.LISTENING, 1.0, {"meter": "hearts"}),
+    ("lake", badge_look.LISTENING, 1.0, {"meter": "stars", "outfit": "bear-bow"}),
+    ("sand", questions.words_on_badge("Claude", "Which bear hood do you like best?"), 1.0, {}),
+    ("rose", badge_look.LISTENING, 1.0, {"meter": "hearts", "outfit": "bear-scarf"}),
 ]
 REST = [("ninelives", msg, 1.0, {}) for msg in (  # the others, with --rest
     M.MSG_READY, M.MSG_ALREADY, M.MSG_CANCELLED, M.MSG_UNDONE, M.MSG_NO_MIC, M.MSG_NO_KEYPAD, M.MSG_NO_SPEECH, M.MSG_NO_SERVER, M.MSG_LETTERS_ONLY,

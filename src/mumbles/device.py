@@ -45,6 +45,8 @@ class AU05Device:
     - Windows / macOS: pyhidapi device handle held open to prevent sleep and receive HID reports.
     - Emits: on_key_down, on_key_up, on_knob.
     """
+    lost = False  # true while a held key counts as let go because the keypad went away
+
     def __init__(
         self,
         vendor_id: int = 0xfff1,
@@ -271,12 +273,18 @@ class AU05Device:
 
     def close(self):
         self._release_keyboard()
-        self.push_started = None
+        if self.push_started is not None and self.long_push and self.on_let_go:
+            self.on_let_go()  # else the badge would say "Erasing" until the next push
+        self.push_started, self.long_push = None, False
         # Unplugged while a key was held: treat it as let go, so recording ends.
         if self.current_key is not None:
             released, self.current_key = self.current_key, None
-            if self.on_key_up:
-                self.on_key_up(released)
+            self.lost = True
+            try:
+                if self.on_key_up:
+                    self.on_key_up(released)
+            finally:
+                self.lost = False
         if self.hidraw1_fd is not None:
             try:
                 os.close(self.hidraw1_fd)
@@ -305,6 +313,12 @@ class AU05Device:
         # Report ID 3: Keyboard / Voice key
         if report_id == 0x03 and len(data) >= 4:
             scancode = data[3]
+            if self.current_key == KEY_VOICE:
+                if SCANCODE_H in data[3:9]:
+                    return  # still held, whatever else is pressed meanwhile
+                self.current_key = None  # let go, maybe with another key still down
+                if self.on_key_up:
+                    self.on_key_up(KEY_VOICE)
             key_name = SCANCODE_MAP.get(scancode)
             if scancode == SCANCODE_H and (data[1] & MOD_SUPER or self.current_key == KEY_VOICE):
                 key_name = KEY_VOICE

@@ -25,6 +25,8 @@ logger = logging.getLogger("mumbles.badge")
 # only Byte stands there.
 WIDTH, HEIGHT, SIDE, BOTTOM = 300, 300, 4, 114
 
+RETRY_SECONDS = 60  # after a panel that didn't start
+
 READER = 'printf "\\033[?25l\\033[?7l"; exec cat "$1"'
 
 
@@ -100,6 +102,7 @@ class Badges:
         self.lock = threading.RLock()
         self.turn = 0  # goes up with each new message, so an old timer can't hide a new one
         self.scene = Scene(prefs, colours, calm=Calm())
+        self.prefs = prefs
         self.all = [Badge(name, prefs, self.scene) for name in screens()]
 
     def show(self, text, seconds=0) -> int:
@@ -109,7 +112,7 @@ class Badges:
                 self.turn += 1
                 turn = self.turn
                 self.scene.show(text)
-                for b in self.all:
+                for b in self._on_screens():
                     b.show(text)
             if seconds:
                 timer = threading.Timer(seconds, self.hide, (turn,))
@@ -119,6 +122,19 @@ class Badges:
         except Exception:  # a badge must never get in the way of talking and typing
             logger.exception("The badge failed")
             return 0
+
+    def _on_screens(self):
+        """The badges of the screens that are there now. One plugged in later gets a badge too."""
+        names = screens()
+        if names == [None]:  # they are asleep, or can't be told apart
+            return self.all
+        for b in [b for b in self.all if b.screen is None]:  # Mumbles started while they were asleep
+            b.close()
+            self.all.remove(b)
+        for name in names:
+            if name not in [b.screen for b in self.all]:
+                self.all.append(Badge(name, self.prefs, self.scene))
+        return [b for b in self.all if b.screen in names]
 
     def hide(self, turn):
         """Takes that message down, unless a newer one is up."""
@@ -132,9 +148,13 @@ class Badges:
         """Whether this is still the newest message."""
         return bool(turn) and turn == self.turn
 
-    def listening(self, recorder):
+    def seen(self, turn) -> bool:
+        """Whether this message is really on a screen, and not only meant to be."""
+        return self.showing(turn) and any(b.visible for b in self.all)
+
+    def listening(self, recorder, msg=LISTENING):
         """Red, with a sound meter, while the mic key is held."""
-        turn = self.show(LISTENING)
+        turn = self.show(msg)
         threading.Thread(target=self._hear, args=(turn, recorder), daemon=True).start()
 
     def _hear(self, turn, recorder):
@@ -160,6 +180,7 @@ class Badge:
         self.side = None        # the side of the screen the waiting panel is on
         self.lock = threading.RLock()
         self.failed = 0     # how often drawing broke down
+        self.retry_at = 0.0  # when a panel that failed may be tried once more
         self.text = None    # what should be on screen now
         self.visible = False
         self.fd = None      # the waiting or visible panel; None while one is starting
@@ -171,7 +192,7 @@ class Badge:
         self.display = wayland_display()
         self.works = os.path.exists(self.kitty) and bool(self.display)
         if self.works:
-            threading.Thread(target=self._prepare, daemon=True).start()
+            threading.Thread(target=self._prepare, daemon=False).start()  # quitting waits for it, or its kitty would stay
         else:
             logger.warning("No on-screen badge: kitty or Wayland is missing.")
 
@@ -202,12 +223,12 @@ class Badge:
                 try:  # opens only once the panel is reading
                     fd = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
                 except OSError:
-                    if time.monotonic() > end or proc.poll() is not None:
+                    if self.closed or time.monotonic() > end or proc.poll() is not None:
                         raise RuntimeError("the panel didn't start")
                     time.sleep(0.02)
         except Exception as e:
             logger.warning(f"No on-screen badge: {e}")
-            self.works = False
+            self.works, self.retry_at = False, time.monotonic() + RETRY_SECONDS
             if proc is not None and proc.poll() is None:
                 proc.terminate()
             if folder:
@@ -227,7 +248,7 @@ class Badge:
         if self.fd is None:
             return
         os.close(self.fd)
-        threading.Thread(target=self._clean_up, args=(self.proc, self.dir)).start()
+        threading.Thread(target=self._clean_up, args=(self.proc, self.dir), daemon=False).start()
         self.fd = self.proc = self.dir = self.sock = None
         self.visible = False
 
@@ -263,6 +284,7 @@ class Badge:
         with self.lock:
             self.failed += 1
             self.works = self.failed < 5
+            self.retry_at = 0.0 if self.works else time.monotonic() + RETRY_SECONDS
             if self.fd == fd:
                 self._renew()
 
@@ -270,7 +292,7 @@ class Badge:
         """Lets this panel go and gets the next one ready."""
         self._drop()
         if self.works and not self.closed:
-            threading.Thread(target=self._prepare, daemon=True).start()
+            threading.Thread(target=self._prepare, daemon=False).start()  # quitting waits for it, or its kitty would stay
 
     def _draw(self, fd):
         """Draws one picture after another while this panel is up."""
@@ -304,8 +326,8 @@ class Badge:
                                f"\033_Ga=T,t=f,f=32,s={SIZE[0]},v={SIZE[1]},i={number},p=1,z=-1,C=1,q=2;{where}\033\\"
                                f"\033_Ga=d,d=I,i={3 - number},q=2\033\\{words}\033[?2026l").encode())
             self.drawn = pixels, words
-        except OSError:
-            pass  # the panel is behind, or closing
+        except BlockingIOError:
+            pass  # the panel is behind. If it is gone instead, _broke gets a new one
         return wait
 
     def _show_panel(self):
@@ -322,6 +344,9 @@ class Badge:
     def show(self, text):
         with self.lock:
             self.text = text
+            if not self.works and self.retry_at and time.monotonic() > self.retry_at:
+                self.works, self.failed, self.retry_at = True, 0, 0.0
+                self._renew()
             if self.works:
                 if self.fd is not None and self.side != self.prefs["side"]:
                     self._renew()  # that panel is on the other side

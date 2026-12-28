@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 
 from mumbles.actor import Byte, Spring, ease
+from mumbles.prefs import drawings
 
-ART = Path(__file__).resolve().parents[2] / "assets" / "byte" / "byte.npz"
 FRAME = 1 / 60   # seconds between two pictures while something moves
 CALM = 1 / 15    # and while Byte only breathes
 METER = 19       # hearts or stars in the sound meter
@@ -155,7 +155,7 @@ class Canvas:
         self._over(left, top, (0, 0, 0), np.clip(1 - dx[None, :] ** 2 - dy[:, None] ** 2, 0, 1) * alpha)
 
     def drawing(self, art, reach, tall, x, floor, shape, lean, alpha=1.0, until=None):
-        """One of Vye's drawings, standing at x on the floor, stretched and leaning about its feet."""
+        """One of Byte's pictures, standing at x on the floor, stretched and leaning about its feet."""
         s = self.scale
         across, up = shape
         reach = reach * abs(across) + abs(lean) * tall + 2  # only where the drawing can be
@@ -195,19 +195,32 @@ class Canvas:
 
 class Scene:
     """The badge from one moment to the next. One scene is shown on every screen."""
-    _art = None
+    _art = {}  # for each outfit, Byte's drawings
 
     def __init__(self, prefs, ninelives=lambda: None, scale=1, clock=time.monotonic, calm=lambda: False):
         self.prefs, self.ninelives, self.clock = prefs, ninelives, clock
         self.calm = calm  # whether the whole desktop is set to move less
         self.lock = threading.RLock()
         self.canvas = Canvas(scale)
-        if Scene._art is None:
-            with np.load(ART) as art:
-                Scene._art = {name: self._measure(art[name]) for name in art.files}
+        self.fetching = None  # the outfit being read from disk
+        self._fetch(prefs["outfit"])
         self.msg = None
         self._reset()
         self.last, self.picture = 0.0, None
+
+    def _fetch(self, outfit):
+        if outfit not in Scene._art:
+            with np.load(drawings(outfit) / "byte.npz") as art:
+                Scene._art[outfit] = {name: self._measure(art[name]) for name in art.files}
+
+    def _dress(self):
+        """Byte changes into the chosen outfit once it is read; reading takes longer than one picture may."""
+        outfit = self.prefs["outfit"]
+        if outfit in Scene._art:
+            self.byte.wants = outfit
+        elif outfit != self.fetching:
+            self.fetching = outfit
+            threading.Thread(target=self._fetch, args=(outfit,), daemon=True).start()
 
     @staticmethod
     def _measure(art):
@@ -219,6 +232,9 @@ class Scene:
     def _reset(self):
         """Nothing is on screen: the next message unfolds from its title."""
         self.byte = Byte(HOME, 78)
+        self.byte.wants = next(iter(Scene._art), self.byte.wants)  # drawings that are there, until the chosen ones are
+        self._dress()
+        self.byte.wears = self.byte.wants
         self.height = Spring(12, 21, 0.78)
         self.bubble = Spring(0, 20, 0.9)
         self.loud = Spring(0, 24, 1)
@@ -324,6 +340,7 @@ class Scene:
 
     def _move(self, seconds, moves):
         self.t += seconds
+        self._dress()
         self.byte.bedtime = self.prefs["bedtime"] and late()
         if self.msg.meter and self.msg.byte != "listen":  # the settings' preview: pretend to hear something
             self.loud.goal = 0.5 + 0.4 * math.sin(self.t * 7) * math.sin(self.t * 2.9)
@@ -394,7 +411,7 @@ class Scene:
             if up > 0.9:
                 air = 1 - min(0.6, byte.lift / 40)
                 paper.shade(byte.x, TOP + 4, 27 * air, 5 * air, 0.3 * air)
-            paper.drawing(*self._art[byte.drawing], byte.x, floor, byte.shape, byte.lean.value, min(1, seen * 2),
+            paper.drawing(*self._art[byte.wears][byte.drawing], byte.x, floor, byte.shape, byte.lean.value, min(1, seen * 2),
                           until=front if up < 0.97 else None)
 
     def _pill_seen(self) -> float:

@@ -1,4 +1,6 @@
 """Settings, NineLives tabs, counts, and the door for other programs. No real ones are touched."""
+import contextlib
+import io
 import json
 import os
 import random
@@ -15,12 +17,14 @@ from types import SimpleNamespace
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parents[1] / "src")]
 
+import numpy as np  # noqa: E402
 from evdev import ecodes as ec  # noqa: E402
 from fakes import Rig  # noqa: E402
 from mumbles import actor, badge, badge_look, control, main, ninelives, sounds, usage  # noqa: E402
-from mumbles.keyboard_emulator import can_type, plain_text  # noqa: E402
+from mumbles.config import Config  # noqa: E402
+from mumbles.keyboard_emulator import KeyboardEmulator, can_type, plain_text  # noqa: E402
 from mumbles.transcriber import SpeechError  # noqa: E402
-from mumbles.prefs import DEFAULTS, Prefs, clean  # noqa: E402
+from mumbles.prefs import CHOICES, DEFAULTS, Prefs, clean, drawings  # noqa: E402
 
 TAB, OTHER = ("sock", 1), ("sock", 2)
 
@@ -232,7 +236,7 @@ class Talking(unittest.TestCase):
                 self.rig.app.toggle()
                 self.rig.app.toggle()
                 self.rig.app.worker.join(2)
-            self.assertIn("Speech isn't working", self.rig.badge.text)
+            self.assertIn("Speech trouble", self.rig.badge.text)
             self.assertTrue(any(title in line for line in self.rig.badge.text.lines))
 
     def test_offers_only_what_works(self):
@@ -270,7 +274,7 @@ class Talking(unittest.TestCase):
         app.device = SimpleNamespace(is_linux=True, hidraw1_fd=None)
         threading.Thread(target=app._welcome, daemon=True).start()
         time.sleep(1.7)
-        self.assertIn("Vibe Key not found", self.rig.badge.text)
+        self.assertIn("No Vibe Key", self.rig.badge.text)
         app.device.hidraw1_fd = there
         time.sleep(0.7)
         self.assertIn("Mumbles is ready", self.rig.badge.text)
@@ -488,6 +492,77 @@ class Looks(unittest.TestCase):
             scene.frame()
         self.assertEqual(scene.colours, badge_look.LOOKS["day"])
 
+    def test_every_outfit_has_every_drawing(self):
+        names = {f"byte-{n}" for n in (*range(1, 11), 12, 13, 14, 16, "tada")}
+        for outfit in CHOICES["outfit"]:
+            with np.load(drawings(outfit) / "byte.npz") as art:
+                self.assertEqual(set(art.files), names, outfit)
+                self.assertTrue(all((drawings(outfit) / f"{n}.png").exists() for n in names), outfit)
+
+    def test_changes_clothes_inside_a_squash(self):
+        now, prefs = [0.0], Prefs(None)
+        scene = badge_look.Scene(prefs, clock=lambda: now[0])
+        scene.show(main.MSG_READY)
+        for _ in range(150):
+            now[0] += 1 / 60
+            scene.frame()
+        self.assertEqual(scene.byte.wears, "scarf")
+        prefs["outfit"] = "bear-bow"
+        end = time.monotonic() + 5
+        while scene.byte.wears == "scarf" and time.monotonic() < end:
+            squashed = scene.byte.squash.value
+            now[0] += 1 / 60
+            scene.frame()
+            time.sleep(0.002)
+        self.assertEqual(scene.byte.wears, "bear-bow")
+        self.assertGreater(squashed, 0.03)
+        fresh = badge_look.Scene(prefs, clock=lambda: now[0])
+        fresh.show(main.MSG_READY)
+        self.assertEqual(fresh.byte.wears, "bear-bow", "no changing in view at the start")
+
+    def test_starting_in_a_bear_hood_and_then_changing(self):
+        """The scarf's drawings aren't loaded then, so nothing may count on them."""
+        keep, badge_look.Scene._art = badge_look.Scene._art, {}
+        self.addCleanup(setattr, badge_look.Scene, "_art", keep)
+        now, prefs = [0.0], Prefs(None)
+        prefs["outfit"], prefs["bedtime"] = "bear-bow", False
+        scene = badge_look.Scene(prefs, clock=lambda: now[0])
+        prefs["outfit"] = "bear-scarf"
+        scene.show(main.MSG_READY)
+        for _ in range(30):
+            now[0] += 1 / 60
+            scene.frame()
+            time.sleep(0.01)
+
+    def test_a_dead_panel_is_not_seen(self):
+        """A question counts only once it is really on a screen."""
+        one = badge.Badge.__new__(badge.Badge)
+        read, one.fd = os.pipe()
+        os.close(read)
+        self.addCleanup(os.close, one.fd)
+        prefs = Prefs(None)
+        one.scene, one.dir, one.pictures, one.drawn = badge_look.Scene(prefs), tempfile.mkdtemp(), 0, None
+        one.visible, one.lock, one.failed = False, threading.RLock(), 0
+        one._renew = lambda: None
+        one.scene.show(main.MSG_READY)
+        with self.assertLogs("mumbles.badge"):
+            one._put()
+        self.assertFalse(one.visible)
+
+    def test_the_ears_fit_on_the_badge(self):
+        """Nothing is cut off at the top, also at the highest point of a leap."""
+        for outfit in CHOICES["outfit"]:
+            now, prefs = [0.0], Prefs(None)
+            prefs["outfit"], prefs["bedtime"] = outfit, False
+            scene = badge_look.Scene(prefs, clock=lambda: now[0])
+            scene.show(main.MSG_LETTERS.but(byte="tada"))
+            for _ in range(110):
+                now[0] += 1 / 60
+                scene.frame()
+                byte = scene.byte
+                tall = scene._art[outfit][byte.drawing][2] * byte.shape[1] + byte.height
+                self.assertLessEqual(tall, badge_look.TOP + 5, (outfit, byte.drawing, round(byte.lift, 1)))
+
     def test_leaps_start_on_the_floor(self):
         for first in ("walk", "stand", "listen", "erase"):
             byte = actor.Byte(224, 78)
@@ -581,6 +656,80 @@ class Looks(unittest.TestCase):
         while rig.keys.text.count(".") < 3 and time.monotonic() < end:
             time.sleep(0.01)
         self.assertEqual(rig.keys.text, "one. two. three. ")
+
+    def test_says_when_it_cannot_type(self):
+        """Without permission for a virtual keyboard, nothing counts as typed."""
+        rig = Rig()
+        self.addCleanup(rig.device.stop)
+        rig.keys.type_text = lambda text: 0
+        rig.say("hi.")
+        self.assertIs(rig.badge.text, main.MSG_CANT_TYPE)
+        self.assertEqual((rig.app.typed, rig.app.phrases), ([], 0))
+        bare = KeyboardEmulator.__new__(KeyboardEmulator)
+        bare.ui = bare.pynput_ctrl = None
+        self.assertEqual(bare.type_text("hi"), 0)
+
+
+class Slips(unittest.TestCase):
+    def test_only_signs_is_not_a_missing_permission(self):
+        rig = Rig()
+        self.addCleanup(rig.device.stop)
+        for space in (True, False):
+            rig.app.config.append_space = space
+            rig.say("\u266a")
+            self.assertIs(rig.badge.text, main.MSG_NOTHING)
+        for words in ("\u041f\u0440\u0438\u0432\u0435\u0442", "\u3053\u3093\u306b\u3061\u306f\u3002"):
+            rig.say(words)
+            self.assertIs(rig.badge.text, main.MSG_LETTERS_ONLY)
+        self.assertEqual((rig.keys.text, rig.app.phrases), ("", 0))
+
+    def test_screens_come_and_go(self):
+        made = []
+
+        class Pretend:
+            def __init__(self, screen, *_):
+                self.screen, self.shown, self.closed = screen, [], False
+                made.append(self)
+
+            def show(self, text):
+                self.shown.append(text)
+
+            def close(self):
+                self.closed = True
+        now = [None]
+        for name, new in (("Badge", Pretend), ("screens", lambda: list(now)), ("Calm", lambda: lambda: False)):
+            self.addCleanup(setattr, badge, name, getattr(badge, name))
+            setattr(badge, name, new)
+        all_of_them = badge.Badges(Prefs(None))
+        for now[:], there in (([None], [None]), (["A"], ["A"]), (["A", "B"], ["A", "B"]), (["B"], ["B"]), ([None], ["A", "B"])):
+            all_of_them.show(main.MSG_READY)
+            shown = [b.screen for b in made if b.shown]
+            self.assertEqual(shown, there)
+            for b in made:
+                b.shown = []
+        self.assertTrue(made[0].closed)
+
+    def test_a_panel_that_failed_is_tried_again_later(self):
+        one, tried = badge.Badge.__new__(badge.Badge), []
+        one.lock, one.works, one.failed, one.fd, one.visible = threading.RLock(), False, 5, None, False
+        one._renew = lambda: tried.append(1)
+        one.retry_at = time.monotonic() + 60
+        one.show("x")
+        self.assertEqual(tried, [])
+        one.retry_at = time.monotonic() - 1
+        one.show("x")
+        self.assertEqual((tried, one.works), ([1], True))
+        one.works, one.retry_at = False, 0.0  # there is no kitty at all
+        one.show("x")
+        self.assertEqual(tried, [1])
+
+    def test_typos_in_the_settings_file_are_harmless(self):
+        path = Path(tempfile.mkdtemp()) / "config.toml"
+        for mode, delay, right in (("Local", '"fast"', "local"), ("lokal", "-1", "local"), ("Remote", "nan", "remote")):
+            path.write_text(f'[whisper]\nmode = "{mode}"\n[typing]\nkey_delay = {delay}\n')
+            with contextlib.redirect_stderr(io.StringIO()):
+                config = Config.load(str(path))
+            self.assertEqual((config.whisper_mode, config.key_delay), (right, Config().key_delay))
 
 
 if __name__ == "__main__":

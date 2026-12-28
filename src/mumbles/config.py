@@ -140,6 +140,16 @@ class Config:
                 if v is not None:
                     data[k] = v
 
+        # A typo here must not send sound to a server, or stop halfway through a key press
+        mode = str(data.get("whisper_mode", "local")).strip().lower()
+        if mode not in ("local", "remote"):
+            print("[WARN] mode must be local or remote: using local", file=sys.stderr)
+            mode = "local"
+        data["whisper_mode"] = mode
+        delay = data.get("key_delay")
+        if isinstance(delay, bool) or not isinstance(delay, (int, float)) or not 0 <= delay <= 1:
+            data.pop("key_delay", None)
+
         # Filter to only valid fields
         valid_keys = cls.__dataclass_fields__.keys()
         cleaned_data = {k: v for k, v in data.items() if k in valid_keys and v is not None}

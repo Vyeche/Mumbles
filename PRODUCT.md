@@ -32,7 +32,7 @@ The badge shows for seconds at a time over other windows, on every screen. The s
 
 ## Brand Commitments
 
-- The name Mumbles, and Byte as the mascot: Vye's own drawings, shared with Terminal Launcher.
+- The name Mumbles, and Byte as the mascot: vibe-coded with AI, based on a drawing Vye's girlfriend made, and shared with Terminal Launcher.
 - Byte is calm, has no mouth and no rosy cheeks. New drawings of Byte go to Vye first.
 - Plain, short words.
 

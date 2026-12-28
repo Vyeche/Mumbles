@@ -30,5 +30,5 @@ bash scripts/check.sh
 ## What stays the way it is
 - Mumbles never logs or saves what someone says, and never presses Enter by itself.
 - Speech stays on the person's own computer by default.
-- Byte is drawn by Vye. Ideas are welcome, but please don't redraw Byte in a pull request.
+- Byte is vibe-coded with AI, based on a drawing Vye's girlfriend made. Ideas are welcome, but please don't redraw Byte in a pull request.
 - Words on the badge and in the docs are plain and short.

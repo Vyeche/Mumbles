@@ -12,10 +12,12 @@ SPONSOR = "https://github.com/sponsors/Vyeche"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
 PATH = CONFIG / "mumbles" / "prefs.json"
+ART = Path(__file__).resolve().parents[2] / "assets" / "byte"
 ENTRY = "net.vyechi.Mumbles.desktop"
 
 DEFAULTS = {
     "byte": True,           # Byte stands on the badge
+    "outfit": "scarf",      # what Byte wears: scarf, or a bear hood: bear-scarf, bear-bow
     "animations": True,
     "celebrate": True,      # a ta-da after 10, 25, 50, 100... phrases
     "bedtime": True,        # Byte gets drowsy late in the evening
@@ -26,13 +28,22 @@ DEFAULTS = {
     "language": "",         # like "en". "auto" finds it out each time, which takes about twice as long;
                             # "" goes by config.toml, or else does the same
     "right_tab": True,      # words go to the NineLives tab where the talking started
+    "questions": False,     # AI agents may ask something, answered with the mic key
+    "lights": True,         # the key lights up while a question waits
+    "battery": True,        # Byte says so when the key's battery is low
     "usage": None,          # None: not asked yet. Nothing is counted without a yes
 }
 CHOICES = {
     "colours": ("ninelives", "night", "day", "grape", "pine", "lake", "sand", "rose"),
+    "outfit": ("scarf", "bear-scarf", "bear-bow"),
     "meter": ("bars", "wave", "hearts", "stars"),
     "side": ("left", "right"),
 }
+
+
+def drawings(outfit) -> Path:
+    """The folder with Byte's drawings in those clothes."""
+    return ART if outfit == "scarf" else ART / outfit
 
 
 def clean(data) -> dict:
@@ -86,7 +97,7 @@ class Prefs:
                 self._stamp = stamp
         except FileNotFoundError:
             self._values, self._stamp = dict(DEFAULTS), None
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             pass  # keep the last good ones
 
 

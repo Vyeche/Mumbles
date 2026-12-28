@@ -22,6 +22,15 @@ class Knob(unittest.TestCase):
         self.assertIn((ec.EV_REL, ec.REL_WHEEL, 1), self.rig.passed_on)
         self.assertIsNone(self.rig.badge.text)
 
+    def test_unplugging_while_erasing_ends_it(self):
+        self.rig.push()
+        self.rig.device.kbd.send((ec.EV_KEY, ec.KEY_BACKSPACE, 1))
+        time.sleep(0.7)
+        self.assertIn("Erasing", self.rig.badge.text)
+        self.rig.device.close()
+        self.assertNotIn("Erasing", self.rig.badge.text or "")
+        self.assertFalse(self.rig.app.deleting)
+
     def test_push_switches_letters_and_words(self):
         self.rig.push()
         self.assertIn("Knob: LETTERS", self.rig.badge.text)

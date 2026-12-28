@@ -40,6 +40,7 @@ class Byte:
         self.x, self.speed = home, 0.0
         self.does, self.t = "stand", 0.0
         self.drawing, self.facing = "byte-1", 1    # facing: 1 right, -1 left
+        self.wears = self.wants = "scarf"          # the outfit, and the one to change into
         self.changing = False                      # a squash has begun that hides a new drawing
         self.dip = 0.0
         self.squash = Spring(0, 26, 0.42)          # above 0 is flat and wide, below is tall and thin
@@ -119,7 +120,7 @@ class Byte:
             facing = self.look if self.look and name == "byte-2" else 1
         if walking and self.drawing in WALK and facing == self.facing:
             self.drawing, self.changing = name, False
-        elif (name, facing) != (self.drawing, self.facing) and not self.changing:
+        elif (name, facing, self.wants) != (self.drawing, self.facing, self.wears) and not self.changing:
             self.changing, self.dip = True, 0.0
         if self.changing:
             self.dip += dt
@@ -127,6 +128,7 @@ class Byte:
             self.pinch.goal = 0.25 if facing != self.facing else 0.0
             if self.dip > 0.07:
                 self.drawing, self.facing, self.changing = name, facing, False
+                self.wears = self.wants
         else:
             self.squash.goal = self.pinch.goal = 0.0
 
@@ -134,7 +136,7 @@ class Byte:
         if self.hops and self.t > self.hops[0] and self.lift <= 0 and not walking and not self.changing:
             self.hops.pop(0)
             self.sprung = True
-            self.rise = 150 if self.landed else 220
+            self.rise = (150 if self.landed else 220) * (1 if self.wears == "scarf" else 0.76)  # room for the ears
             self.squash.velocity = -3.2
         if self.rise or self.lift > 0:
             self.lift += self.rise * dt
@@ -171,6 +173,7 @@ class Byte:
         """Animations are off: stand in place with the drawing that fits."""
         self.x, self.t, self.lift, self.landed = self.home, 0.5, 0.0, True
         self.drawing = "byte-2" if self.does == "walk" else self._drawing()
+        self.wears = self.wants
         self.facing, self.changing, self.hops, self.clock = 1, False, [], 0.0
         self.pinch.goal = self.squash.goal = self.lean.goal = 0.0
         for spring in (self.squash, self.lean, self.pinch, self.up):

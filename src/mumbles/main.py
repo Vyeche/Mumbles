@@ -15,9 +15,12 @@ from mumbles.badge_look import AMBER, BLUE, GREY, PURPLE, RED, message
 from mumbles.device import AU05Device, KEY_VOICE, KEY_BUTTON_2, KEY_BUTTON_3
 from mumbles.audio_recorder import AudioRecorder
 from mumbles.transcriber import SpeechError, WhisperTranscriber
-from mumbles.keyboard_emulator import KeyboardEmulator, can_type
+from mumbles.keyboard_emulator import KeyboardEmulator, can_type, plain_text
 from mumbles.tray import Tray, open_settings
 from mumbles.control import Control, ask
+from mumbles.battery import Battery
+from mumbles.lights import Lights
+from mumbles.questions import Door, Questions
 from mumbles.ninelives import NineLives
 from mumbles.prefs import Prefs
 from mumbles.sounds import Sounds
@@ -27,18 +30,24 @@ logger = logging.getLogger("mumbles")
 
 MSG_WORKING = message(AMBER, "Working on it…", "Stay in this window", byte="walk")
 MSG_WORKING_TAB = message(AMBER, "Working on it…", "Goes to NineLives", byte="walk")
+MSG_ANSWERING = message(RED, "● Your answer", "", "", ("Let go", "send it"), ("✗", "skip"), byte="listen", meter=True)
+MSG_WORKING_ANSWER = message(AMBER, "Working on it…", "Goes to the agent", byte="walk")
+MSG_ANSWERED = message(PURPLE, "Answer sent", "Only to that agent", byte="typed")
+MSG_TOO_LATE = message(GREY, "Not sent", "Nobody is waiting", byte="puzzled")
+MSG_SKIPPED = message(GREY, "Skipped", "No answer was sent", byte="sit")
 MSG_CANCELLED = message(GREY, "Cancelled", "Nothing was typed", byte="sit")
 MSG_UNDONE = message(GREY, "Taken back", ("Mic", "say it again"), byte="sit")
 MSG_NOTHING = message(AMBER, "Didn't catch that", ("Mic", "try again"), byte="puzzled")
 MSG_LETTERS_ONLY = message(AMBER, "Can't type that", "Only letters like a", "to z, for now", byte="puzzled")
-MSG_NO_MIC = message(RED, "Microphone problem", "Is the Vibe Key on?", byte="puzzled")
+MSG_NO_MIC = message(RED, "Mic trouble", "Is the Vibe Key on?", byte="puzzled")
 MSG_LETTERS = message(BLUE, "Knob: LETTERS", ("Turn", "move"), ("Push", "use words"),
                       ("Hold", "erase letters"), ("✓", "send"), ("✗", "take back"))
 MSG_WORDS = message(PURPLE, "Knob: WORDS", ("Turn", "move"), ("Push", "use letters"),
                     ("Hold", "erase words"), ("✓", "send"), ("✗", "take back"))
-MSG_NO_SPEECH = message(RED, "Speech isn't working", "Run install.sh again", byte="puzzled")
-MSG_NO_SERVER = message(RED, "Speech isn't working", "Check your server", byte="puzzled")
-MSG_NO_KEYPAD = message(AMBER, "Vibe Key not found", "Is it plugged in?", byte="puzzled")
+MSG_NO_SPEECH = message(RED, "Speech trouble", "Run install.sh again", byte="puzzled")
+MSG_CANT_TYPE = message(RED, "Not allowed", "Mumbles can't type.", "Run install.sh again", byte="puzzled")
+MSG_NO_SERVER = message(RED, "Speech trouble", "Check your server", byte="puzzled")
+MSG_NO_KEYPAD = message(AMBER, "No Vibe Key", "Is it plugged in?", byte="puzzled")
 MSG_READY = message(BLUE, "Mumbles is ready", ("Mic", "hold and talk"), byte="wave")
 MSG_ALREADY = message(BLUE, "Already running", ("Mic", "hold and talk"), "Its icon is in the", "top bar.", byte="wave")
 MSG_DELETE_LETTERS = message(RED, "Erasing LETTERS", ("Let go", "stop"), byte="erase")
@@ -52,6 +61,7 @@ DELETE_PAUSE = 0.3      # after the first one, so a short hold erases just one
 DELETE_LETTERS = 0.04   # then steadily: 25 letters a second, the same as this PC's keyboard
 DELETE_WORDS = 0.15     # or about 7 words a second
 DELETE_MAX_SECONDS = 30    # then stop, in case letting go was never noticed
+QUIET_SECONDS = 8       # no questions this long after a phrase that wasn't typed, or was taken back
 KNOB_TEXT_SECONDS = 30  # the knob goes back to scrolling after this long without use
 UNDO_SECONDS = 120  # the X key only takes back phrases typed this recently
 
@@ -62,7 +72,6 @@ class MumblesApp:
         self.keyboard = KeyboardEmulator(key_delay=self.config.key_delay)
         self.recorder = AudioRecorder(sample_rate=self.config.sample_rate, channels=self.config.channels)
         self.transcriber = WhisperTranscriber(config=self.config)
-        self.reset_state()
         self.processing_lock = threading.Lock()
         self.prefs = Prefs()
         self.usage = Usage(self.prefs)
@@ -71,16 +80,22 @@ class MumblesApp:
         self.sounds = Sounds(self.prefs)
         self.own_language, self.told_language = cfg.whisper_language, None  # from config.toml; when started
         self.badge = Badges(self.prefs, self.ninelives.colours)
+        self.reset_state()
         self.device = AU05Device(vendor_id=self.config.vendor_id, product_id=self.config.product_id,
                                  **self.device_handlers())
 
     def reset_state(self):
         self.typed = []  # (time, number of characters, NineLives tab) for each phrase, never the words
+        self.questions = Questions(self.badge, lambda: not self._busy() and not (self.battery and self.battery.up()),
+                                   lambda: self.prefs["questions"], lambda: self.sounds.play("typed"))
+        self.battery = None    # looks after the key's battery, once Mumbles runs
+        self.answering = None  # the question this recording answers; None when it is for typing
         self.target = {}  # the NineLives tab where the talking started, once known
         self.phrases = 0
         self.spoken = 0  # recordings handed over so far, typed or not
         self.worker, self.queue_lock = None, threading.Lock()  # the last thing in line: a phrase, or taking one back
         self.knob_text_until = 0.0  # until then, turning the knob moves the text cursor
+        self.quiet_until = 0.0  # until then, the person may be about to say it again
         self.knob_words = False  # moves and erases words instead of letters
         self.knob_watch = False  # a thread is waiting to take the knob's badge down
         self.knob_turn = 0
@@ -107,7 +122,10 @@ class MumblesApp:
         logger.info(f"Button pressed: {key_name}")
 
         if key_name == KEY_VOICE:
-            self._start_recording()
+            # Only here, at the real key: other programs can start listening too, but never answer
+            if self.answering:
+                return  # already answering: starting over would type the answer instead of sending it
+            self._start_recording(None if self.recorder.is_recording else self.questions.take())
 
         elif key_name == KEY_BUTTON_3:
             self.cancel()
@@ -119,9 +137,17 @@ class MumblesApp:
             self._stop_and_transcribe()
 
     def on_undo(self):
-        """X key: drop the recording if one is running, else delete the last phrase."""
+        """X key: drop the recording if one is running, else skip a question, else delete the last phrase."""
+        asked = self.questions.open()
+        if self.answering or asked and not self.recorder.is_recording:
+            asked, self.answering = self.answering or asked, None
+            self.recorder.stop_recording()
+            asked.finish("skipped")
+            self.badge.show(MSG_SKIPPED, 1.5)
+            return
         if self.recorder.is_recording:
             logger.info("Recording cancelled.")
+            self._keep_quiet()
             self.recorder.stop_recording()
             self.badge.show(MSG_CANCELLED, 1)
             self.usage.count("cancelled")
@@ -139,7 +165,7 @@ class MumblesApp:
         if before:
             before.join()
         with self.processing_lock:
-            now = time.monotonic()
+            now = awake_or_not()
             self.typed = [t for t in self.typed if now - t[0] < UNDO_SECONDS]
             if not self.typed:
                 logger.info("Nothing recent to delete.")
@@ -151,6 +177,7 @@ class MumblesApp:
             else:
                 self.keyboard.erase(count)
             self.usage.count("taken_back")
+            self._keep_quiet()
             if spoken == self.spoken and not self.recorder.is_recording:  # else the next phrase has begun, so leave its badge
                 self.sounds.play("undo")
                 self.badge.show(MSG_UNDONE, 1.5)
@@ -158,7 +185,7 @@ class MumblesApp:
     def on_enter(self):
         self.typed = []  # sent or on a new line, so there is nothing safe to delete
         self.moved_word_right = False
-        self.knob_text_until = 0.0  # message sent: back to scrolling
+        self.knob_text_until = self.quiet_until = 0.0  # message sent: back to scrolling
 
     def _in_text(self) -> bool:
         return time.monotonic() < self.knob_text_until
@@ -245,7 +272,8 @@ class MumblesApp:
         direction = "Clockwise (+1)" if delta > 0 else "Counter-Clockwise (-1)"
         logger.debug(f"Knob rotated: {direction}")
 
-    def _start_recording(self):
+    def _start_recording(self, question=None):
+        self.answering = question
         self.talked_in_text = time.monotonic() < self.knob_text_until
         self.target = target = {}
         threading.Thread(target=lambda: target.update(tab=self.ninelives.active()), daemon=True).start()
@@ -253,10 +281,18 @@ class MumblesApp:
         sys.stdout.flush()
         self.recorder.start_recording()
         if self.recorder.is_recording:
-            self.badge.listening(self.recorder)
+            if question:
+                self.badge.listening(self.recorder, MSG_ANSWERING)
+            else:
+                self.badge.listening(self.recorder)
             self.sounds.play("listen")
         else:
-            self.badge.show(MSG_NO_MIC, 3)
+            if not question:
+                self._keep_quiet()
+            said = self.badge.show(MSG_NO_MIC, 3)
+            if question:
+                self.answering = None
+                self.questions.again(question, said, 3)
 
     def _stop_and_transcribe(self):
         if not self.recorder.is_recording:
@@ -266,11 +302,23 @@ class MumblesApp:
         print(f"⏹️  [PROCESSING...] Transcribing with {mode_desc}...")
         sys.stdout.flush()
 
+        if self.answering:
+            question, self.answering = self.answering, None
+            if self.device.lost:  # unplugged halfway: half an answer could mean something else
+                self.recorder.stop_recording()
+                self.questions.again(question, self.badge.show(MSG_TOO_LATE if question.done.is_set() else MSG_NOTHING, 1.5))
+                return
+            turn = self.badge.show(MSG_WORKING_ANSWER)
+            self.sounds.play("stop")
+            self._line_up(self._answer_worker, turn, self.recorder.stop_recording(), question)
+            return
+
         follows = self.target.get("tab") and self.prefs["right_tab"]
         turn = self.badge.show(MSG_WORKING_TAB if follows else MSG_WORKING)
         self.sounds.play("stop")
         # The sound is taken now, so the next phrase can start; the phrases are typed in order
         self.spoken += 1
+        self._keep_quiet()  # the recorder is done a moment before the phrase is in line
         self._line_up(self._transcribe_worker, turn, self.recorder.stop_recording(), self.target)
 
     def _transcribe_worker(self, before, turn, sound, target):
@@ -284,6 +332,12 @@ class MumblesApp:
         except Exception:
             logger.exception("Dictation failed")
             done = False
+        if done != "typed":
+            self._keep_quiet()
+        if self.battery:  # the key is awake now
+            self.battery.check()
+            if not self.questions.now:
+                self.questions.lights.off()  # does something only if they couldn't be put back before
         if self.recorder.is_recording:
             pass  # already listening to the next phrase
         elif self.badge.showing(turn):  # else a newer message is up, so leave that one
@@ -292,6 +346,9 @@ class MumblesApp:
                 self.sounds.play("typed")
             elif done == "broken":
                 self.badge.show(MSG_NO_SPEECH if self.config.whisper_mode == "local" else MSG_NO_SERVER, 4)
+                self.sounds.play("nothing")
+            elif done == "stuck":
+                self.badge.show(MSG_CANT_TYPE, 4)
                 self.sounds.play("nothing")
             elif done == "letters":
                 self.badge.show(MSG_LETTERS_ONLY, 3)
@@ -311,6 +368,33 @@ class MumblesApp:
                 self.badge.show(MSG_NOTHING, 1.5)
                 self.sounds.play("nothing")
                 self.usage.count("not_caught")
+
+    def _answer_worker(self, before, turn, sound, question):
+        """Gives what was said to the program that asked. Never types, prints or keeps it."""
+        if before:
+            before.join()
+        text, broken = "", False
+        try:
+            with self.processing_lock:
+                self.config.whisper_language = self._language()
+                text = (self.transcriber.transcribe(sound, sample_rate=self.config.sample_rate) or "").strip() if sound else ""
+        except Exception as e:
+            logger.error(f"Speech to text failed: {type(e).__name__}")
+            broken = True
+        sent = bool(text) and question.finish("answer", text)
+        if not self.badge.showing(turn):
+            if not text:
+                self.questions.again(question, 0)
+            return
+        if text or question.done.is_set():  # nobody waits any more: don't say "try again"
+            self.questions.over = time.monotonic()  # the battery warning waits until this has been read
+            self.badge.show(MSG_ANSWERED if sent else MSG_TOO_LATE, 2)
+            self.sounds.play("typed" if sent else "nothing")
+        else:
+            wrong = MSG_NO_SPEECH if self.config.whisper_mode == "local" else MSG_NO_SERVER
+            pause = 4 if broken else 1.5
+            self.questions.again(question, self.badge.show(wrong if broken else MSG_NOTHING, pause), pause)
+            self.sounds.play("nothing")
 
     def _party_over(self, turn):
         if self.badge.showing(turn) and self._in_text():
@@ -344,6 +428,8 @@ class MumblesApp:
                 print("⚠️  No transcription returned.\n")
                 return False
 
+            if not plain_text(text).strip() and not any(c.isalnum() for c in text):  # only signs, such as a music note
+                return False
             if not can_type(text):
                 return "letters"
 
@@ -356,8 +442,10 @@ class MumblesApp:
             print(f"✍️  [TYPING] {len(text)} characters\n")  # Never log the words
             sys.stdout.flush()
             count, tab, elsewhere = self._type(text, target.get("tab"))
+            if not count:
+                return "stuck"
             if count:
-                self.typed.append((time.monotonic(), count, tab))
+                self.typed.append((awake_or_not(), count, tab))
                 self.phrases += 1
                 self.usage.count("phrases")
                 if elsewhere:
@@ -386,20 +474,30 @@ class MumblesApp:
         limit.start()
 
     def toggle(self):
-        (self._stop_and_transcribe if self.recorder.is_recording else self.talk)()
+        (self.stop_talking if self.recorder.is_recording else self.talk)()
+
+    def stop_talking(self):
+        """Another program asked Mumbles to stop listening. An answer ends only with the real key: half an
+        answer could mean something else."""
+        if not self.answering:
+            self._stop_and_transcribe()
 
     def cancel(self):
         if self.recorder.is_recording:
             self.on_undo()
 
+    def _keep_quiet(self):
+        """No question for a moment: words said again must not go to an agent."""
+        self.quiet_until = time.monotonic() + QUIET_SECONDS
+
     def _busy(self) -> bool:
         """Whether the badge is needed for a phrase or the knob."""
-        return (self.recorder.is_recording or self.processing_lock.locked() or self._in_text()
+        return (time.monotonic() < self.quiet_until or self.recorder.is_recording or self.processing_lock.locked() or self._in_text()
                 or self.worker is not None and self.worker.is_alive())
 
     def show_look(self):
         """The settings window asks for this, to show what a change looks like."""
-        if not self._busy():
+        if not self._busy() and not self.questions.now:
             byte = ("Byte", "says hi" if self.prefs["byte"] else "is off")
             self.badge.show(MSG_PREVIEW.but(lines=(*MSG_PREVIEW.lines[:-1], byte)), 2.5)
 
@@ -427,9 +525,13 @@ class MumblesApp:
         sys.stdout.flush()
 
         self.tray = Tray(self.state, on_quit=lambda: os.kill(os.getpid(), signal.SIGTERM))
-        self.control = Control({"talk": self.talk, "stop": self._stop_and_transcribe, "toggle": self.toggle,
+        self.control = Control({"talk": self.talk, "stop": self.stop_talking, "toggle": self.toggle,
                                 "cancel": self.cancel, "settings": open_settings, "show": self.show_look,
                                 "chime": lambda: self.sounds.play("typed")}, self.state)
+        self.questions.lights = Lights(lambda: self.prefs["lights"])
+        self.battery = Battery(lambda: not self._busy() and self.questions.quiet(), self.badge.show,
+                               lambda: self.prefs["battery"])
+        self.door = Door(self.questions)
         threading.Thread(target=self._welcome, daemon=True).start()
         if not self.prefs.path.exists():  # the first start: say hello and ask the few questions
             open_settings()
@@ -438,6 +540,7 @@ class MumblesApp:
     def stop(self):
         logger.info("Shutting down Mumbles...")
         self.control.close()
+        self.door.close()
         self.tray.close()
         self.device.stop()
         self.recorder.stop_recording()
@@ -446,24 +549,29 @@ class MumblesApp:
         self.badge.close()
 
 
+def awake_or_not():
+    """Seconds that also count while the computer sleeps, so ✗ never takes back something from before."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) if hasattr(time, "CLOCK_BOOTTIME") else time.monotonic()
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Mumbles - Ulanzi Vibe Key AU05 Driver & Voice Typing Assistant",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        prog="mumbles", description="Voice typing for the Ulanzi Vibe Key: hold the mic key, talk, let go. "
+        "Without any of these, Mumbles starts. The options after --settings win over config.toml.",
     )
-    parser.add_argument("-c", "--config", help="Path to mumbles.toml configuration file")
-    parser.add_argument("--init-config", action="store_true", help="Generate a default mumbles.toml config file and exit")
+    parser.add_argument("-c", "--config", help="Use this settings file instead of ~/.config/mumbles/config.toml")
+    parser.add_argument("--init-config", action="store_true", help="Write a config.toml with the usual settings and exit")
     parser.add_argument("--toggle", action="store_true", help="Start listening, or stop and type, in the Mumbles that is running (for a keyboard shortcut)")
     parser.add_argument("--settings", action="store_true", help="Open the settings window and exit")
-    parser.add_argument("-m", "--mode", choices=["remote", "local"], help="Whisper STT mode: remote (API) or local (faster-whisper)")
-    parser.add_argument("-u", "--url", dest="whisper_api_url", help="Remote Whisper API transcription URL")
-    parser.add_argument("-k", "--api-key", dest="whisper_api_key", help="Remote API bearer token")
-    parser.add_argument("--model", dest="whisper_model", help="Remote Whisper model name")
-    parser.add_argument("--local-model", dest="local_model_size", choices=["tiny", "base", "small", "medium", "large-v3", "large-v3-turbo"], help="Local model size for faster-whisper")
-    parser.add_argument("--device", dest="local_device", choices=["auto", "cpu", "cuda"], help="Compute device for local model")
-    parser.add_argument("--language", dest="whisper_language", help="Spoken language ISO code (e.g. en, fr, de, es, auto)")
-    parser.add_argument("-p", "--prompt", dest="whisper_prompt", help="Initial prompt / vocabulary biasing")
-    parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose debug logging")
+    parser.add_argument("-m", "--mode", choices=["remote", "local"], help="Turn speech into text on this computer (local) or on a speech server (remote)")
+    parser.add_argument("-u", "--url", dest="whisper_api_url", help="The speech server's address")
+    parser.add_argument("-k", "--api-key", dest="whisper_api_key", help="The speech server's key")
+    parser.add_argument("--model", dest="whisper_model", help="The speech server's model")
+    parser.add_argument("--local-model", dest="local_model_size", choices=["tiny", "base", "small", "medium", "large-v3", "large-v3-turbo"], help="The speech model on this computer")
+    parser.add_argument("--device", dest="local_device", choices=["auto", "cpu", "cuda"], help="What runs that model: cuda is an NVIDIA card")
+    parser.add_argument("--language", dest="whisper_language", help="The language you speak, such as en, fr, de or auto")
+    parser.add_argument("-p", "--prompt", dest="whisper_prompt", help="Words to expect, such as names")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Say more in the log. Never your words")
     return parser.parse_args()
 
 
