@@ -10,6 +10,8 @@ Hold a key, talk, let go, and your words are typed into whatever window you are 
 
 Mumbles is for the **Ulanzi Vibe Key (AU05)** on Linux. Ulanzi's own app only runs on Windows and Mac. Your voice is turned into text on your own computer: no account, no cloud, and your words are never logged.
 
+[![Watch the Mumbles video on YouTube: a 34-second mock-up of how it works](docs/video.png)](https://youtube.com/shorts/ADyzPL9PCME)
+
 ![The badge while someone talks: Byte, a small white figure with a red scarf, stands on it while a sound meter moves, walks up and down while Mumbles works, and jumps with confetti after 25 phrases](docs/mumbles.gif)
 
 ## What the keys do
