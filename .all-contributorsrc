@@ -8,5 +8,17 @@
   "imageSize": 64,
   "commit": false,
   "contributorsPerLine": 7,
-  "contributors": []
+  "contributors": [
+    {
+      "login": "Vyeche",
+      "name": "Vye",
+      "avatar_url": "https://avatars.githubusercontent.com/u/972377?v=4",
+      "profile": "https://vyechi.com",
+      "contributions": [
+        "design",
+        "ideas",
+        "maintenance"
+      ]
+    }
+  ]
 }

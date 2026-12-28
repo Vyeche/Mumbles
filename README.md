@@ -2,8 +2,10 @@
 
 [![License](https://img.shields.io/github/license/Vyeche/Mumbles)](LICENSE)
 [![checks](https://github.com/Vyeche/Mumbles/actions/workflows/gauntlet.yml/badge.svg?branch=main)](https://github.com/Vyeche/Mumbles/actions/workflows/gauntlet.yml)
+[![CodeQL](https://github.com/Vyeche/Mumbles/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/Vyeche/Mumbles/actions/workflows/github-code-scanning/codeql)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Vyeche/Mumbles/badge)](https://scorecard.dev/viewer/?uri=github.com/Vyeche/Mumbles)
 [![release](https://img.shields.io/github/v/release/Vyeche/Mumbles?sort=semver)](https://github.com/Vyeche/Mumbles/releases)
+[![All Contributors](https://img.shields.io/github/all-contributors/Vyeche/Mumbles?color=5b3fd6&label=contributors)](#contributors)
 [![Sponsor](https://img.shields.io/github/sponsors/Vyeche?label=Sponsor&logo=GitHub)](https://github.com/sponsors/Vyeche)
 
 Hold a key, talk, let go, and your words are typed into whatever window you are in.
@@ -149,5 +151,16 @@ Not made or endorsed by Ulanzi.
 ### Contributors
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
-Nobody yet. You could be the first!
+<!-- prettier-ignore-start -->
+<!-- markdownlint-disable -->
+<table>
+  <tbody>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://vyechi.com"><img src="https://avatars.githubusercontent.com/u/972377?v=4&s=64" width="64px;" alt="Vye"/><br /><sub><b>Vye</b></sub></a><br /><a href="#design-Vyeche" title="Design">🎨</a> <a href="#ideas-Vyeche" title="Ideas, Planning, & Feedback">🤔</a> <a href="#maintenance-Vyeche" title="Maintenance">🚧</a></td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- markdownlint-restore -->
+<!-- prettier-ignore-end -->
 <!-- ALL-CONTRIBUTORS-LIST:END -->
