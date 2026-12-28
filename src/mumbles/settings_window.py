@@ -169,6 +169,7 @@ class Window(Adw.ApplicationWindow):
             talking.add(self.switch("right_tab", "Go back to NineLives",
                                     "If you began there, your words go there, even if you switch windows"))
         talking.add(self.switch("battery", "Low battery warning", "Byte tells you when the Vibe Key needs charging"))
+        talking.add(self.switch("lights_text", "Light up after I talk", "The Vibe Key glows while ✓, ✗ and the knob work on your words"))
         login = Adw.SwitchRow(title="Start when I log in", active=P.at_login())
         login.connect("notify::active", self.login_changed)
         talking.add(login)

@@ -99,6 +99,7 @@ class MumblesApp:
         self.typed = []  # (time, number of characters, NineLives tab) for each phrase, never the words
         self.questions = Questions(self.badge, lambda: not self._busy() and not (self.battery and self.battery.up()),
                                    lambda: self.prefs["questions"], lambda: self.sounds.play("typed"))
+        self.lights, self.glowing = None, False  # the key's own lights, once Mumbles runs
         self.battery = None    # looks after the key's battery, once Mumbles runs
         self.recording = threading.RLock()  # held while a recording starts or ends
         self.answering = None  # the question this recording answers; None when it is for typing
@@ -172,7 +173,8 @@ class MumblesApp:
     def _line_up(self, work, *args):
         """Phrases and taking them back happen in the order they were asked for. Each waits for the one before."""
         with self.queue_lock:
-            worker = threading.Thread(target=work, args=(self.worker, *args), daemon=True)
+            worker = threading.Thread(target=work, args=(self.worker, *args), daemon=True,
+                                      name="undo" if work == self._undo_worker else "phrase")
             worker.start()
             self.worker = worker
 
@@ -223,6 +225,28 @@ class MumblesApp:
             if not self._in_text():  # not pushed again in the meantime
                 self.knob_watch = False
                 return
+
+    def _glow(self):
+        """The key lights up for as long as ✓, ✗ and the knob work on the words just typed. It is dark
+        while the next phrase is on its way: lit means ready."""
+        with self.queue_lock:
+            if self.lights and self.prefs["lights_text"] and not self.glowing:
+                self.glowing = True
+                threading.Thread(target=self._glow_watcher, daemon=True).start()
+
+    def _glow_watcher(self):
+        lit = False
+        while True:
+            with self.recording, self.queue_lock:  # so no phrase can start or line up in between
+                self.glowing = self._in_text() and self.prefs["lights_text"]
+                phrase = self.recorder.is_recording or self.worker and self.worker.is_alive() and self.worker.name == "phrase"
+                ready = bool(self.glowing and not phrase)
+                if ready != lit:
+                    lit = ready
+                    (self.lights.on if lit else self.lights.off)("text")
+                if not self.glowing:
+                    return  # in here, or a new phrase could start a second watcher first
+            time.sleep(0.05)
 
     def on_push(self):
         """Quick push: put the knob in the text, then switch between letters and words."""
@@ -471,6 +495,7 @@ class MumblesApp:
                 if not self.talked_in_text:
                     self.knob_words = False
                 self.knob_text_until = time.monotonic() + KNOB_TEXT_SECONDS
+                self._glow()
                 return "typed"
             return True
 
@@ -548,7 +573,7 @@ class MumblesApp:
         self.control = Control({"talk": self.talk, "stop": self.stop_talking, "toggle": self.toggle,
                                 "cancel": self.cancel, "settings": open_settings, "show": self.show_look,
                                 "chime": lambda: self.sounds.play("typed")}, self.state)
-        self.questions.lights = Lights(lambda: self.prefs["lights"])
+        self.lights = self.questions.lights = Lights(lambda why: self.prefs["lights_text" if why == "text" else "lights"])
         self.battery = Battery(lambda: not self._busy() and self.questions.quiet(), self.badge.show,
                                lambda: self.prefs["battery"])
         self.door = Door(self.questions)

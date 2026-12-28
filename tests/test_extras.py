@@ -330,6 +330,70 @@ class Talking(unittest.TestCase):
         self.assertNotIn("nothing", self.rig.played)
 
 
+class Glow(unittest.TestCase):
+    """The key lights up after talking, if that is switched on."""
+    def setUp(self):
+        self.rig, self.seen = Rig(), []
+        self.addCleanup(self.rig.device.stop)
+        self.app = self.rig.app
+        self.app.lights = SimpleNamespace(on=lambda why: self.seen.append(("on", why)), off=lambda why: self.seen.append(("off", why)))
+        self.app.transcriber = SimpleNamespace(transcribe=lambda *a, **k: "Hello.")
+
+    def talk(self):
+        self.app.toggle()
+        self.app.toggle()
+        self.app.worker.join(2)
+
+    def until(self, seen):
+        end = time.monotonic() + 2
+        while self.seen != seen and time.monotonic() < end:
+            time.sleep(0.01)
+        self.assertEqual(self.seen, seen)
+
+    def test_off_until_switched_on(self):
+        self.talk()
+        time.sleep(0.2)
+        self.assertEqual(self.seen, [])
+
+    def test_until_enter(self):
+        self.app.prefs["lights_text"] = True
+        self.talk()
+        self.until([("on", "text")])
+        self.app.on_undo()
+        self.app.worker.join(2)
+        time.sleep(0.2)
+        self.assertEqual(self.seen, [("on", "text")], "taking a phrase back doesn't make it blink")
+        self.app.on_enter()
+        self.until([("on", "text"), ("off", "text")])
+        self.talk()
+        self.until([("on", "text"), ("off", "text"), ("on", "text")])
+        self.app.prefs["lights_text"] = False
+        self.until([("on", "text"), ("off", "text"), ("on", "text"), ("off", "text")])
+
+    def test_dark_while_the_next_phrase_is_on_its_way(self):
+        self.app.prefs["lights_text"] = True
+        self.talk()
+        self.until([("on", "text")])
+        for words in ("More.", ""):  # also back when nothing was understood: the first phrase is still there
+            self.seen.clear()
+            go = threading.Event()
+            self.app.transcriber = SimpleNamespace(transcribe=lambda *a, **k: go.wait(2) and words)
+            self.app.toggle()
+            self.until([("off", "text")])
+            self.app.toggle()
+            time.sleep(0.2)
+            self.assertEqual(self.seen, [("off", "text")], "still dark while it is worked out")
+            go.set()
+            self.until([("off", "text"), ("on", "text")])
+
+    def test_not_when_nothing_was_understood(self):
+        self.app.prefs["lights_text"] = True
+        self.app.transcriber = SimpleNamespace(transcribe=lambda *a, **k: "")
+        self.talk()
+        time.sleep(0.2)
+        self.assertEqual(self.seen, [])
+
+
 class Panels(unittest.TestCase):
     """The real badges, with a plain reader in place of kitty."""
     def setUp(self):

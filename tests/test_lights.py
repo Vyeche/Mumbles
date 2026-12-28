@@ -66,7 +66,7 @@ class Glow(unittest.TestCase):
         return os.dup(self.key.theirs.fileno()) if path == "pretend" else self.real(path, *args, **more)
 
     def lamp(self, allowed=True):
-        return lights.Lights(lambda: allowed, self.path, lambda: "pretend")
+        return lights.Lights(lambda why: allowed, self.path, lambda: "pretend")
 
     def until(self, does):
         end = time.monotonic() + 4
@@ -153,13 +153,37 @@ class Glow(unittest.TestCase):
         lamp.on()
         self.assertFalse(lamp.worker.is_alive())
 
+    def test_on_for_two_things(self):
+        lamp = self.lamp()
+        lamp.on("text")
+        self.until([1, 15])
+        asked = self.key.seen.count((1, 11, 0x88, 4))
+        lamp.on("question")
+        lamp.off("text")
+        time.sleep(0.3)
+        self.assertEqual(self.key.does, [1, 15], "still on for the question")
+        self.assertEqual(self.key.seen.count((1, 11, 0x88, 4)), asked, "nothing is saved twice")
+        lamp.off("question")
+        self.until([2, 7])
+
+    def test_never_sends_a_sign_of_life(self):
+        """With it, the key's own keys stop typing, just when ✓ and ✗ are needed."""
+        lamp = self.lamp()
+        lamp.on()
+        self.until([1, 15])
+        with lights.Channel("pretend") as key:
+            end = time.monotonic() + 1.3
+            while time.monotonic() < end:
+                key.battery()
+        self.assertFalse([m for m in self.key.seen if m[:3] == (6, 1, 0x23)])
+
     def test_sends_nothing_but_lights(self):
         lamp = self.lamp()
         lamp.on()
         self.until([1, 15])
         lamp.off()
         self.until([2, 7])
-        self.assertLessEqual(set(self.key.seen), {(6, 2, 5, 1), (6, 3, 10, 1), (6, 1, 0x23, 0), (1, 11, 0x88, 1), (1, 11, 0x88, 4)})
+        self.assertLessEqual(set(self.key.seen), {(6, 2, 5, 1), (6, 3, 10, 1), (1, 11, 0x88, 1), (1, 11, 0x88, 4)})
 
 
 if __name__ == "__main__":

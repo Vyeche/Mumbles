@@ -100,6 +100,7 @@ Open them from the top bar icon. Changes work straight away.
 - **Byte:** whether Byte stands on the badge, moves, celebrates, and gets sleepy at night. The badge also keeps still if your desktop is set to reduce animations.
 - **Sounds:** soft notes when Mumbles listens, types or takes back. Switch them off any time.
 - **Low battery warning:** Byte tells you when the Vibe Key needs charging.
+- **Light up after I talk:** off until you switch it on. The whole Vibe Key glows after a phrase, while ✓ sends it, ✗ takes it back and the knob moves through it. It goes dark while you talk, when you press ✓, and after 30 seconds without use. The key saves its lights each time they change, and we don't know how many changes it can take.
 - **Let AI agents ask me:** off until you switch it on. An agent's question shows on the badge, and the Vibe Key lights up if it is awake. Hold the mic key to answer, or press ✗ to skip. Your words go only to the program that asked: Mumbles doesn't type or save them. [How to connect an agent](docs/AGENTS-ASK.md).
 - **Start when I log in.**
 

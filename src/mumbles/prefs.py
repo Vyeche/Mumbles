@@ -30,6 +30,7 @@ DEFAULTS = {
     "right_tab": True,      # words go to the NineLives tab where the talking started
     "questions": False,     # AI agents may ask something, answered with the mic key
     "lights": True,         # the key lights up while a question waits
+    "lights_text": False,   # and after talking, while ✓, ✗ and the knob work on the words
     "battery": True,        # Byte says so when the key's battery is low
     "usage": None,          # None: not asked yet. Nothing is counted without a yes
 }

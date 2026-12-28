@@ -1,4 +1,4 @@
-"""Lights up the Vibe Key while a question waits, then puts its lights back as they were.
+"""Lights up the Vibe Key while a question waits, or after talking, then puts its lights back as they were.
 
 ✓ and ✗ alone can't be made bright: the key keeps them at 2 of 20, too dim to see by day, whatever it is told.
 Only its "all on" mode has a brightness that works, so the knob and the mic key light up too. A sleeping key can't be lit.
@@ -78,11 +78,18 @@ def find():
 
 
 class Channel:
-    """One short conversation with the key. Raises OSError when it isn't there or doesn't answer."""
+    """One short conversation with the key. Raises OSError when it isn't there or doesn't answer.
+
+    It never sends the sign of life (6, 1, 0x23) that Ulanzi's app repeats: the key answers without it,
+    and with it, its keys no longer type.
+    """
+    one = threading.Lock()  # one conversation at a time, or they would hear each other's answers
+
     def __init__(self, path):
-        self.fd, self.beat = os.open(path, os.O_RDWR | os.O_NONBLOCK), 0.0
+        self.fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
 
     def __enter__(self):
+        self.one.acquire()
         try:
             self._hello()
             if not self._ask(6, 3, 0x0A, 1)[4]:
@@ -94,6 +101,7 @@ class Channel:
 
     def __exit__(self, *_):
         os.close(self.fd)
+        self.one.release()
 
     def _send(self, message):
         os.write(self.fd, (bytes([REPORT]) + scramble(bytes(message).ljust(64, b"\0")))[:64])
@@ -121,9 +129,6 @@ class Channel:
     def _ask(self, *message):
         end, again = time.monotonic() + 1.5, 0.0
         while (now := time.monotonic()) < end:
-            if now - self.beat > 1:
-                self.beat = now
-                self._send([6, 1, 0x23, 0, 1])  # still here
             if now > again:
                 self._send(message)
                 again = now + 0.3
@@ -151,20 +156,26 @@ class Channel:
 
 class Lights:
     """on() and off() return at once; the key is spoken to on a thread of its own."""
-    def __init__(self, allowed=lambda: True, path=STATE, find=find):
+    def __init__(self, allowed=lambda why: True, path=STATE, find=find):
         self.allowed, self.path, self.find = allowed, Path(path), find
         self.jobs, self.closed = queue.SimpleQueue(), False
+        self.why, self.lock = set(), threading.Lock()  # what they are on for: "question", "text"
         self.worker = threading.Thread(target=self._work, daemon=True)
         self.worker.start()
         if self.path.exists():  # Mumbles stopped while they were on
             self.off()
 
-    def on(self):
-        if self.allowed():
-            self.jobs.put(self._on)
+    def on(self, why="question"):
+        with self.lock:
+            if self.allowed(why):
+                self.why.add(why)
+                self.jobs.put(self._on)
 
-    def off(self):
-        self.jobs.put(self._off)
+    def off(self, why="question"):
+        with self.lock:
+            self.why.discard(why)
+            if not self.why:
+                self.jobs.put(self._off)
 
     def close(self):
         """Mumbles stops: puts them back first. A key that doesn't answer gets them back at the next start."""
@@ -188,8 +199,10 @@ class Lights:
         if not where:
             return
         with Channel(where) as key:
+            was = key.lights()
+            if was == [ALL_ON, BRIGHT]:
+                return  # the key saves each change, so make none that isn't needed
             if not self.path.exists():
-                was = key.lights()
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 new = self.path.with_suffix(".new")
                 new.write_text(json.dumps({"mode": was[0], "bright": was[1]}))
