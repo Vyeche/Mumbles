@@ -28,7 +28,7 @@ LANGUAGES = (("auto", "Work it out each time"), ("en", "English"), ("es", "Spani
              ("de", "German"), ("it", "Italian"), ("pt", "Portuguese"), ("nl", "Dutch"), ("pl", "Polish"),
              ("cs", "Czech"), ("sv", "Swedish"), ("da", "Danish"), ("no", "Norwegian"), ("fi", "Finnish"),
              ("ro", "Romanian"), ("hu", "Hungarian"), ("tr", "Turkish"), ("id", "Indonesian"))  # plain letters only
-COLOURS = (("ninelives", "Automatic"), ("night", "Night"), ("day", "Day"), ("grape", "Grape"))
+COLOURS = tuple((name, "Automatic" if name == "ninelives" else name.capitalize()) for name in P.CHOICES["colours"])
 STYLE = """
 .dim-label, row .subtitle, preferencesgroup .description { opacity: 0.78; }
 """

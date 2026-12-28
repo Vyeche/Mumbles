@@ -87,7 +87,7 @@ It needs GTK's AppIndicator, which Pop!_OS already has. The settings window need
 Open them from the top bar icon. Changes work straight away.
 
 - **Language you speak:** pick yours and your words appear about twice as fast. Otherwise Mumbles works out the language each time.
-- **Badge:** its colours (Automatic matches NineLives when it is open), sound meter (bars, wave, hearts or stars) and side of the screen.
+- **Badge:** choose Night, Day, Grape, Pine, Lake, Sand or Rose. Automatic matches NineLives when it is open. Pick a sound meter (bars, wave, hearts or stars) and a side of the screen.
 - **Byte:** whether Byte stands on the badge, moves, celebrates, and gets sleepy at night. The badge also keeps still if your desktop is set to reduce animations.
 - **Sounds:** soft notes when Mumbles listens, types or takes back. Switch them off any time.
 - **Start when I log in.**

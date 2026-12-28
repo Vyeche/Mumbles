@@ -19,7 +19,7 @@ DEFAULTS = {
     "animations": True,
     "celebrate": True,      # a ta-da after 10, 25, 50, 100... phrases
     "bedtime": True,        # Byte gets drowsy late in the evening
-    "colours": "ninelives", # or night, day, grape
+    "colours": "ninelives", # Automatic
     "meter": "bars",        # or wave, hearts, stars
     "side": "left",         # or right
     "sounds": True,         # small, soft ones
@@ -29,7 +29,7 @@ DEFAULTS = {
     "usage": None,          # None: not asked yet. Nothing is counted without a yes
 }
 CHOICES = {
-    "colours": ("ninelives", "night", "day", "grape"),
+    "colours": ("ninelives", "night", "day", "grape", "pine", "lake", "sand", "rose"),
     "meter": ("bars", "wave", "hearts", "stars"),
     "side": ("left", "right"),
 }

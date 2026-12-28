@@ -153,6 +153,18 @@ class Settings(unittest.TestCase):
         self.assertEqual(mumbles["meter"], "hearts")
         self.assertEqual(clean({"meter": "lasers", "byte": "yes", "language": "../x", "extra": 1}), DEFAULTS)
 
+    def test_badge_colours_save_and_keep_the_words_easy_to_read(self):
+        path = self.folder / "prefs.json"
+        window = Prefs(path)
+        for name in ("night", "day", "grape", "pine", "lake", "sand", "rose"):
+            with self.subTest(name=name):
+                window["colours"] = name
+                saved = Prefs(path)["colours"]
+                self.assertEqual(saved, name)
+                back, text, controls = badge_look.look(saved, lambda: None)
+                self.assertGreaterEqual(badge_look.contrast(back, text), 4.5)
+                self.assertGreaterEqual(badge_look.contrast(back, controls), 4.5)
+
     def test_counts_nothing_without_a_yes(self):
         prefs, path = Prefs(None), self.folder / "usage.json"
         counter = usage.Usage(prefs, path)
