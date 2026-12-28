@@ -19,6 +19,17 @@
         "ideas",
         "maintenance"
       ]
+    },
+    {
+      "login": "Pybsama",
+      "name": "Pybsama",
+      "avatar_url": "https://avatars.githubusercontent.com/u/294532706?v=4",
+      "profile": "https://github.com/Pybsama",
+      "contributions": [
+        "code",
+        "design",
+        "test"
+      ]
     }
   ]
 }
