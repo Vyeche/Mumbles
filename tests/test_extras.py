@@ -382,6 +382,8 @@ class Glow(unittest.TestCase):
             self.until([("off", "text")])
             self.app.toggle()
             time.sleep(0.2)
+            self.app.on_undo()  # waits for that phrase, so it isn't ready either
+            time.sleep(0.2)
             self.assertEqual(self.seen, [("off", "text")], "still dark while it is worked out")
             go.set()
             self.until([("off", "text"), ("on", "text")])
@@ -655,6 +657,17 @@ class Looks(unittest.TestCase):
                 if byte.wears != before:
                     self.assertLess(up, 4, picture)
             self.assertEqual(byte.wears, "bear-bow")
+
+    def test_standing_still_ends_a_hop(self):
+        byte = actor.Byte(224, 78)
+        byte.arrive()
+        byte.do("tada")
+        while byte.lift < 5:
+            byte.move(1 / 120)
+        byte.still()
+        for _ in range(30):
+            byte.move(1 / 120)
+            self.assertEqual(byte.lift, 0)
 
     def test_leaps_start_on_the_floor(self):
         for first in ("walk", "stand", "listen", "erase"):

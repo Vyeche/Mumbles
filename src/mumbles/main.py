@@ -106,6 +106,7 @@ class MumblesApp:
         self.target = {}  # the NineLives tab where the talking started, once known
         self.phrases = 0
         self.spoken = 0  # recordings handed over so far, typed or not
+        self.phrase = None  # the last phrase in that line
         self.worker, self.queue_lock = None, threading.Lock()  # the last thing in line: a phrase, or taking one back
         self.knob_text_until = 0.0  # until then, turning the knob moves the text cursor
         self.quiet_until = 0.0  # until then, the person may be about to say it again
@@ -173,10 +174,11 @@ class MumblesApp:
     def _line_up(self, work, *args):
         """Phrases and taking them back happen in the order they were asked for. Each waits for the one before."""
         with self.queue_lock:
-            worker = threading.Thread(target=work, args=(self.worker, *args), daemon=True,
-                                      name="undo" if work == self._undo_worker else "phrase")
+            worker = threading.Thread(target=work, args=(self.worker, *args), daemon=True)
             worker.start()
             self.worker = worker
+            if work != self._undo_worker:
+                self.phrase = worker
 
     def _undo_worker(self, before, spoken):
         if before:
@@ -239,8 +241,8 @@ class MumblesApp:
         while True:
             with self.recording, self.queue_lock:  # so no phrase can start or line up in between
                 self.glowing = self._in_text() and self.prefs["lights_text"]
-                phrase = self.recorder.is_recording or self.worker and self.worker.is_alive() and self.worker.name == "phrase"
-                ready = bool(self.glowing and not phrase)
+                coming = self.recorder.is_recording or bool(self.phrase and self.phrase.is_alive())
+                ready = self.glowing and not coming
                 if ready != lit:
                     lit = ready
                     (self.lights.on if lit else self.lights.off)("text")

@@ -172,7 +172,7 @@ class Byte:
 
     def still(self):
         """Animations are off: stand in place with the drawing that fits."""
-        self.x, self.t, self.lift, self.landed = self.home, 0.5, 0.0, True
+        self.x, self.t, self.lift, self.rise, self.landed = self.home, 0.5, 0.0, 0.0, True
         self.drawing = "byte-2" if self.does == "walk" else self._drawing()
         self.wears = self.wants
         self.facing, self.changing, self.hops, self.clock = 1, False, [], 0.0

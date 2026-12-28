@@ -153,6 +153,15 @@ class Glow(unittest.TestCase):
         lamp.on()
         self.assertFalse(lamp.worker.is_alive())
 
+    def test_quitting_waits_for_a_slow_key(self):
+        lamp = self.lamp()
+        lamp.on()
+        self.until([1, 15])
+        off = lamp._off
+        lamp._off = lambda: (time.sleep(3.3), off())
+        lamp.close()
+        self.assertEqual(self.key.does, [2, 7])
+
     def test_on_for_two_things(self):
         lamp = self.lamp()
         lamp.on("text")

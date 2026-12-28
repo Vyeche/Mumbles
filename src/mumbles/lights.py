@@ -182,7 +182,7 @@ class Lights:
         self.closed = True
         self.jobs.put(self._off)
         self.jobs.put(None)
-        self.worker.join(3)
+        self.worker.join(20)  # every step gives up by itself before that; most take a tenth of a second
 
     def _work(self):
         while True:
