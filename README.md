@@ -157,6 +157,7 @@ Not made or endorsed by Ulanzi.
   <tbody>
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://vyechi.com"><img src="https://avatars.githubusercontent.com/u/972377?v=4&s=64" width="64px;" alt="Vye"/><br /><sub><b>Vye</b></sub></a><br /><a href="#design-Vyeche" title="Design">🎨</a> <a href="#ideas-Vyeche" title="Ideas, Planning, & Feedback">🤔</a> <a href="#maintenance-Vyeche" title="Maintenance">🚧</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Pybsama"><img src="https://avatars.githubusercontent.com/u/294532706?v=4&s=64" width="64px;" alt="Pybsama"/><br /><sub><b>Pybsama</b></sub></a><br /><a href="https://github.com/Vyeche/Mumbles/commits?author=Pybsama" title="Code">💻</a> <a href="#design-Pybsama" title="Design">🎨</a> <a href="https://github.com/Vyeche/Mumbles/commits?author=Pybsama" title="Tests">⚠️</a></td>
     </tr>
   </tbody>
 </table>
