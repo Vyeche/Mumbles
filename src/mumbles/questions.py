@@ -120,9 +120,11 @@ class Questions:
                         self.chime()
                         if self.lights:
                             self.lights.on()
-                elif q.shown and not q.since and self.badges.showing(q.turn):
+                elif q.shown and self.badges.showing(q.turn):
                     if self.badges.seen(q.turn):
-                        q.since = now
+                        q.since = q.since or now
+                    elif q.since:  # its panel is gone: it has to be read again
+                        q.since, q.shown, q.read = 0.0, now, False
                     elif now - q.shown > SHOW_SECONDS:
                         q.finish("unseen")
             return q.reply
@@ -134,6 +136,15 @@ class Questions:
             if self.lights and q.shown:
                 self.lights.off()
             self.lock.release()
+
+    def close(self):
+        """Mumbles stops: the question goes away, and no other one comes."""
+        self.allowed = lambda: False
+        q = self.now
+        if q:
+            q.finish("off")
+        if self.lights:
+            self.lights.close()
 
     def quiet(self) -> bool:
         """Whether there is no question, and the word about the last one ("Answer sent") has gone."""
@@ -160,7 +171,8 @@ class Questions:
         if not q or q.taken or q.done.is_set():
             return None
         if self.showing():
-            read = q.since and now - q.since >= READ_SECONDS or q.read and (q.since or now - q.shown < 0.5)
+            since = q.since if self.badges.seen(q.turn) else 0.0
+            read = (since and now - since >= READ_SECONDS) or (q.read and (since or now - q.shown < 0.5))
         else:
             read = self._try_again(q)
         if not read:

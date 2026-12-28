@@ -118,9 +118,10 @@ class Byte:
         else:
             name = self._drawing()
             facing = self.look if self.look and name == "byte-2" else 1
+        wants = self.wears if self.lift > 0 else self.wants  # no new outfit in mid-air: a hood needs a lower hop
         if walking and self.drawing in WALK and facing == self.facing:
             self.drawing, self.changing = name, False
-        elif (name, facing, self.wants) != (self.drawing, self.facing, self.wears) and not self.changing:
+        elif (name, facing, wants) != (self.drawing, self.facing, self.wears) and not self.changing:
             self.changing, self.dip = True, 0.0
         if self.changing:
             self.dip += dt
@@ -128,7 +129,7 @@ class Byte:
             self.pinch.goal = 0.25 if facing != self.facing else 0.0
             if self.dip > 0.07:
                 self.drawing, self.facing, self.changing = name, facing, False
-                self.wears = self.wants
+                self.wears = wants
         else:
             self.squash.goal = self.pinch.goal = 0.0
 

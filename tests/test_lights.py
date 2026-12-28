@@ -144,6 +144,15 @@ class Glow(unittest.TestCase):
         time.sleep(0.1)
         self.assertEqual(len(looks), 1)
 
+    def test_quitting_puts_them_back_first(self):
+        lamp = self.lamp()
+        lamp.on()
+        self.until([1, 15])
+        lamp.close()
+        self.assertEqual((self.key.does, self.path.exists()), ([2, 7], False))
+        lamp.on()
+        self.assertFalse(lamp.worker.is_alive())
+
     def test_sends_nothing_but_lights(self):
         lamp = self.lamp()
         lamp.on()

@@ -6,6 +6,7 @@ import fcntl
 import signal
 import logging
 import argparse
+import functools
 import threading
 from pathlib import Path
 
@@ -65,6 +66,16 @@ QUIET_SECONDS = 8       # no questions this long after a phrase that wasn't type
 KNOB_TEXT_SECONDS = 30  # the knob goes back to scrolling after this long without use
 UNDO_SECONDS = 120  # the X key only takes back phrases typed this recently
 
+def one_at_a_time(method):
+    """The real key and other programs can start and end a recording at the same moment. Without this, an
+    answer could lose its question on the way, and be typed into the window."""
+    @functools.wraps(method)
+    def alone(self, *args):
+        with self.recording:
+            return method(self, *args)
+    return alone
+
+
 class MumblesApp:
     def __init__(self, cfg: Config):
         self.config = cfg
@@ -89,6 +100,7 @@ class MumblesApp:
         self.questions = Questions(self.badge, lambda: not self._busy() and not (self.battery and self.battery.up()),
                                    lambda: self.prefs["questions"], lambda: self.sounds.play("typed"))
         self.battery = None    # looks after the key's battery, once Mumbles runs
+        self.recording = threading.RLock()  # held while a recording starts or ends
         self.answering = None  # the question this recording answers; None when it is for typing
         self.target = {}  # the NineLives tab where the talking started, once known
         self.phrases = 0
@@ -118,6 +130,7 @@ class MumblesApp:
             return "working"
         return "ready" if self.device.hidraw1_fd is not None else "unplugged"
 
+    @one_at_a_time
     def on_key_down(self, key_name: str):
         logger.info(f"Button pressed: {key_name}")
 
@@ -130,12 +143,14 @@ class MumblesApp:
         elif key_name == KEY_BUTTON_3:
             self.cancel()
 
+    @one_at_a_time
     def on_key_up(self, key_name: str):
         logger.info(f"Button released: {key_name}")
 
         if key_name == KEY_VOICE:
             self._stop_and_transcribe()
 
+    @one_at_a_time
     def on_undo(self):
         """X key: drop the recording if one is running, else skip a question, else delete the last phrase."""
         asked = self.questions.open()
@@ -459,6 +474,7 @@ class MumblesApp:
                 return "typed"
             return True
 
+    @one_at_a_time
     def talk(self):
         """Another program asked Mumbles to listen."""
         if self.recorder.is_recording:
@@ -467,21 +483,25 @@ class MumblesApp:
         target = self.target
 
         def enough():
-            if self.target is target:  # still the same phrase
-                self._stop_and_transcribe()
+            with self.recording:
+                if self.target is target:  # still the same phrase
+                    self._stop_and_transcribe()
         limit = threading.Timer(TALK_MAX_SECONDS, enough)
         limit.daemon = True
         limit.start()
 
+    @one_at_a_time
     def toggle(self):
         (self.stop_talking if self.recorder.is_recording else self.talk)()
 
+    @one_at_a_time
     def stop_talking(self):
         """Another program asked Mumbles to stop listening. An answer ends only with the real key: half an
         answer could mean something else."""
         if not self.answering:
             self._stop_and_transcribe()
 
+    @one_at_a_time
     def cancel(self):
         if self.recorder.is_recording:
             self.on_undo()
@@ -541,6 +561,7 @@ class MumblesApp:
         logger.info("Shutting down Mumbles...")
         self.control.close()
         self.door.close()
+        self.questions.close()
         self.tray.close()
         self.device.stop()
         self.recorder.stop_recording()

@@ -288,6 +288,63 @@ class Asking(unittest.TestCase):
         self.app.questions.now.finish("skipped")
         self.assertEqual(s.recv(99), b"skipped\n")
 
+    def test_a_question_that_left_the_screen_is_not_answered(self):
+        """Its panel failed after it was read: the next words are for typing."""
+        for wait, back in ((0, False), (0.2, False), (0.2, True)):  # back: it returns, and has to be read again
+            self.setUp()
+            s = self.ask()
+            self.until("Claude asks")
+            time.sleep(0.25)
+            self.badge.there = False
+            time.sleep(wait)
+            self.badge.there = back
+            time.sleep(0.06 if back else 0)
+            self.hold()
+            self.app.worker.join(2)
+            self.assertEqual(self.rig.keys.text, "Yes, merge it. ", (wait, back))
+            s.close()
+
+    def test_another_program_cannot_take_the_question_from_an_answer(self):
+        """It asked Mumbles to listen just before the mic key went down."""
+        s = self.ask()
+        self.until("Claude asks")
+        time.sleep(0.25)
+        there, go, start, slow = threading.Event(), threading.Event(), self.app._start_recording, [True]
+
+        def late(*args):
+            if threading.current_thread().name == "program" and slow.pop():
+                there.set()
+                go.wait(0.4)
+            start(*args)
+        self.app._start_recording = late
+        program = threading.Thread(target=self.app.talk, name="program")
+        program.start()
+        there.wait(1)
+        key = threading.Thread(target=self.app.on_key_down, args=(KEY_VOICE,))
+        key.start()
+        time.sleep(0.1)
+        go.set()
+        program.join(2), key.join(2)
+        self.assertIsNone(self.app.answering, "the program was first, so this is a phrase, and stays one")
+        self.assertFalse(self.app.questions.now.taken, "so the question still waits")
+        self.app.on_key_up(KEY_VOICE)
+        self.app.worker.join(2)
+        self.assertEqual(self.rig.keys.text, "Yes, merge it. ")
+        s.settimeout(0.2)
+        self.assertRaises(TimeoutError, s.recv, 99)
+
+    def test_quitting_ends_the_question_and_the_lights(self):
+        seen = []
+        self.app.questions.lights = SimpleNamespace(on=lambda: seen.append("on"), off=lambda: seen.append("off"),
+                                                    close=lambda: seen.append("closed"))
+        s = self.ask()
+        self.until("Claude asks")
+        time.sleep(0.1)
+        self.app.questions.close()
+        self.assertEqual(s.recv(99), b"off\n")
+        self.assertIn("closed", seen)
+        self.assertEqual(self.ask().recv(99), b"off\n")
+
     def test_try_again_never_outlives_its_question(self):
         """Else the next try would be typed into the window."""
         self.app.transcriber = SimpleNamespace(transcribe=lambda *a, **k: "")

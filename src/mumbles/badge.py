@@ -266,10 +266,10 @@ class Badge:
         self.drawn = None
         try:
             self._write()
+            self._show_panel()
         except Exception:
             return self._broke(self.fd)
-        self.visible = True
-        self._show_panel()
+        self.visible = True  # only now: a question that isn't on the screen must not be answered
         threading.Thread(target=self._move, args=(self.fd,), daemon=True).start()
 
     def _move(self, fd):
@@ -333,13 +333,10 @@ class Badge:
     def _show_panel(self):
         msg = {"cmd": "resize-os-window", "version": [0, 40, 0], "no_response": True,
                "payload": {"action": "show", "self": False}}
-        try:
-            with socket.socket(socket.AF_UNIX) as s:
-                s.settimeout(0.5)
-                s.connect(self.sock)
-                s.sendall(b"\033P@kitty-cmd" + json.dumps(msg).encode() + b"\033\\")
-        except OSError as e:
-            logger.warning(f"The badge didn't show: {e}")
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(0.5)
+            s.connect(self.sock)
+            s.sendall(b"\033P@kitty-cmd" + json.dumps(msg).encode() + b"\033\\")
 
     def show(self, text):
         with self.lock:

@@ -153,8 +153,9 @@ class Lights:
     """on() and off() return at once; the key is spoken to on a thread of its own."""
     def __init__(self, allowed=lambda: True, path=STATE, find=find):
         self.allowed, self.path, self.find = allowed, Path(path), find
-        self.jobs = queue.SimpleQueue()
-        threading.Thread(target=self._work, daemon=True).start()
+        self.jobs, self.closed = queue.SimpleQueue(), False
+        self.worker = threading.Thread(target=self._work, daemon=True)
+        self.worker.start()
         if self.path.exists():  # Mumbles stopped while they were on
             self.off()
 
@@ -165,16 +166,25 @@ class Lights:
     def off(self):
         self.jobs.put(self._off)
 
+    def close(self):
+        """Mumbles stops: puts them back first. A key that doesn't answer gets them back at the next start."""
+        self.closed = True
+        self.jobs.put(self._off)
+        self.jobs.put(None)
+        self.worker.join(3)
+
     def _work(self):
         while True:
             job = self.jobs.get()
+            if job is None:
+                return
             try:
                 job()
             except Exception as e:  # never in the way of the question
                 logger.info(f"Lights: {e}")
 
     def _on(self):
-        where = self.find()
+        where = None if self.closed else self.find()
         if not where:
             return
         with Channel(where) as key:

@@ -395,6 +395,20 @@ class Panels(unittest.TestCase):
             self.until(lambda: not breaks[0])
         self.until(lambda: all(b.visible for b in self.badges.all))
 
+    def test_a_panel_that_did_not_show_is_not_seen(self):
+        """Else words could answer a question that nobody saw."""
+        fails = [True]
+
+        def show(_):
+            if fails[0]:
+                raise OSError("no")
+        self.swap(badge.Badge, "_show_panel", show)
+        with self.assertLogs("mumbles.badge"):
+            turn = self.badges.show(main.MSG_LETTERS)
+            self.assertFalse(self.badges.seen(turn))
+            fails[0] = False
+            self.until(lambda: self.badges.seen(turn))
+
 
 class Looks(unittest.TestCase):
     def test_every_badge_fits_and_can_be_drawn(self):
@@ -562,6 +576,21 @@ class Looks(unittest.TestCase):
                 byte = scene.byte
                 tall = scene._art[outfit][byte.drawing][2] * byte.shape[1] + byte.height
                 self.assertLessEqual(tall, badge_look.TOP + 5, (outfit, byte.drawing, round(byte.lift, 1)))
+
+    def test_a_new_outfit_waits_for_the_floor(self):
+        """The hoods are taller, so in mid-air the ears would be cut off."""
+        for picture in range(1, 60):
+            byte = actor.Byte(224, 78)
+            byte.arrive()
+            byte.do("tada")
+            for n in range(200):
+                if n == picture:
+                    byte.wants = "bear-bow"
+                before, up = byte.wears, byte.lift
+                byte.move(1 / 60)
+                if byte.wears != before:
+                    self.assertLess(up, 4, picture)
+            self.assertEqual(byte.wears, "bear-bow")
 
     def test_leaps_start_on_the_floor(self):
         for first in ("walk", "stand", "listen", "erase"):
