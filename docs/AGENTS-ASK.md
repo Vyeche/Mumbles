@@ -20,7 +20,7 @@ cd agents/blood
 blood build -o ~/.local/bin/mumbles-ask
 ```
 
-**Claude Code, and other agents that use MCP** (new, so tell us if yours has trouble with it):
+**Claude Code, and other agents that use MCP** (new, and tried once for real, with Claude Code; tell us if yours has trouble with it):
 
 ```
 claude mcp add mumbles -- ~/.local/bin/mumbles-ask --mcp Claude

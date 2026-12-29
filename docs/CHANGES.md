@@ -30,6 +30,9 @@ Mumbles started from [OmiroAI/ulanzi-vibekey](https://github.com/OmiroAI/ulanzi-
 - A low battery warning.
 - The installer's rule also covers the virtual keyboard Mumbles types with, and the keypad's own keys.
 
+**Added in 0.4.0**
+- More outfits for Byte: a sun hat with bear ears, and a bear snow suit.
+
 **Different defaults:** speech is handled on this computer, on the processor, with the `large-v3-turbo` model.
 
 **Left out:** the Windows and Mac packaging, the `.deb`, and the background service.

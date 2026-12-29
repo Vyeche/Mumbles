@@ -352,8 +352,9 @@ class Asking(unittest.TestCase):
         self.until("Claude asks")
         time.sleep(0.25)
         self.app.on_key_down(KEY_VOICE)
+        question = self.app.questions.now  # looked up first: it is gone soon after the agent leaves
         s.close()
-        self.assertTrue(self.app.questions.now.done.wait(1))
+        self.assertTrue(question.done.wait(1))
         self.app.on_key_up(KEY_VOICE)
         self.app.worker.join(2)
         self.assertIs(self.badge.text, main.MSG_TOO_LATE)

@@ -71,6 +71,7 @@ fn ask_while_wanted(path: str, name: str, mut waiting: std.bytes.Bytes, question
     defer std.sys.Net.close_quiet(move fd)
     std.sys.Net.send(fd, std.bytes.of_str("$name\t$question\n").view_of())?
     let both = std.sys.Poll.open()?
+    defer { let _ = try std.sys.Poll.close(mut both) }
     std.sys.Poll.register_fd(mut both, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
     // Input from a file can't be waited for; then there is nobody to take it back either
     let listening: Option<()> = try std.sys.Poll.register(mut both, 0, std.sys.Token { raw: 2 }, std.sys.Interest.of(.Readable))
@@ -80,10 +81,10 @@ fn ask_while_wanted(path: str, name: str, mut waiting: std.bytes.Bytes, question
         let answered = false
         let said = false
         for e in events { if e.token.raw == 1 { answered = true } else { said = true } }
-        if answered { std.sys.Poll.close(mut both)?; return .Some(hear(fd)?) }
+        if answered { return .Some(hear(fd)?) }
         if said && listening.is_some() {
             let got = std.sys.Stdio.read_in(mut waiting)?
-            if got == 0 || taken_back(so_far(waiting), id) { std.sys.Poll.close(mut both)?; return .None }
+            if got == 0 || taken_back(so_far(waiting), id) { return .None }
         }
     }
     .None

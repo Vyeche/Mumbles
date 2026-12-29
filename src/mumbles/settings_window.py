@@ -42,7 +42,8 @@ HEADLINES = {
     None: ("Mumbles isn't running", "Open it from the app menu"),
 }
 METERS = (("bars", "Bars"), ("wave", "Wave"), ("hearts", "Hearts"), ("stars", "Stars"))
-OUTFITS = (("scarf", "Red scarf"), ("bear-scarf", "Bear hood and scarf"), ("bear-bow", "Bear hood with a bow"))
+OUTFITS = (("scarf", "Red scarf"), ("bear-scarf", "Bear hood and scarf"), ("bear-bow", "Bear hood with a bow"),
+           ("bear-hat", "Bear sun hat"), ("bear-suit", "Bear snow suit"))
 SIDES = (("left", "Bottom left"), ("right", "Bottom right"))
 
 

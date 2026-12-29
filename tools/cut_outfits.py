@@ -22,7 +22,10 @@ PLACES = {
     "9": (8, 29, 26), "10": (9, 23, 26), "tada": (10, 23, 24), "12": (11, 11, 26),
     "13": (12, 25, 68), "14": (13, 27, 68), "16": (15, 26, 72),
 }
-OUTFITS = ("bear-scarf", "bear-bow")
+OUTFITS = ("bear-scarf", "bear-bow", "bear-hat", "bear-suit")
+HOLES = {("bear-hat", "tada"): ((101, 128), (200, 128))}  # paper that shows between the hat and the raised arms
+RED = {"bear-hat": (0.82, 0.78, 0.74)}  # its red was lighter than the winter hoods'; this makes it the same
+SUITS = ("bear-suit",)  # cover all of Byte: light ears that aren't paper, and arms that are short already
 
 
 def near(mask, steps=1):
@@ -37,11 +40,19 @@ def near(mask, steps=1):
     return mask
 
 
-def cut(cell, original):
-    """The drawing without its background. Both are 300 by 290; the original shows what is outside."""
+def cut(cell, original, holes=()):
+    """The drawing without its background. Both are 300 by 290; the original shows what is outside.
+    Without an original, only what touches the edge of the picture is."""
     high, low = cell.max(2), cell.min(2)
     light = (high > 90) & (high - low < 45)      # white, the shadow, and the soft side of the outline
-    outside = light & ~near(original > 20, 5)
+    if original is None:
+        outside = np.zeros_like(light)
+        for side in (np.s_[0], np.s_[-1], np.s_[:, 0], np.s_[:, -1]):
+            outside[side] = light[side]
+    else:
+        outside = light & ~near(original > 20, 5)
+    for x, y in holes:
+        outside[y - 1:y + 2, x - 1:x + 2] |= light[y - 1:y + 2, x - 1:x + 2]
     while (grown := near(outside) & light).sum() > outside.sum():
         outside = grown
     edge = outside & near(~outside, 2)
@@ -52,6 +63,12 @@ def cut(cell, original):
     alpha[edge] = np.clip(1 - (high[edge] - 12) / np.maximum(around[edge] - 30, 1), 0, 1)
     colour = np.where(outside[..., None], 0, cell)
     return np.dstack([colour * alpha[..., None], alpha * 255])
+
+
+def redder(sheet, by):
+    """The red parts times by, and what is only a little red a little less, so the edges stay smooth."""
+    red = np.clip((sheet[..., 0] - sheet[..., 1:].max(2)) / 70, 0, 1)[..., None]
+    return sheet * (1 - (1 - np.array(by)) * red)
 
 
 def worn(drawing):
@@ -84,15 +101,20 @@ def scaled(image, by, width, height):
 
 if __name__ == "__main__":
     for outfit in OUTFITS:
-        sheet = picture(FOLDER / "sheets" / f"{outfit}.png")[..., :3].astype(float)
+        sheet = picture(FOLDER / "sheets" / f"{outfit}.png")[..., 2::-1].astype(float)
+        sheet = redder(sheet, RED.get(outfit, (1, 1, 1)))[..., ::-1]
         (FOLDER / outfit).mkdir(exist_ok=True)
         for name, (n, dx, dy) in PLACES.items():
             row, column = divmod(n, 4)
             cell = sheet[ROWS[row]:ROWS[row + 1], column * WIDE:(column + 1) * WIDE]
             page = np.full((H + 60, W + 60, 3), 255.0)   # with room for what sticks out
             page[30 + dy:30 + dy + cell.shape[0], 30 + dx:30 + dx + WIDE] = cell[:H + 30 - dy, :W + 30 - dx]
-            alpha = picture(FOLDER / "plain" / f"byte-{name}.png")[..., 3]
-            drawing = surface(cut(page[30:-30, 30:-30], alpha), W, H)
+            suit = outfit in SUITS
+            alpha = None if suit else picture(FOLDER / "plain" / f"byte-{name}.png")[..., 3]
+            drawing = surface(cut(page[30:-30, 30:-30], alpha, HOLES.get((outfit, name), ())), W, H)
+            if suit:
+                drawing.write_to_png(str(FOLDER / outfit / f"byte-{name}.png"))
+                continue
             big = pixels(scaled(drawing, K, W * K, H * K)).astype(float)
             clothes = pixels(scaled(worn(drawing), K, W * K, H * K))[..., 3:] / 255.0
             big = surface(shorter_arms(big, name) * (1 - clothes) + big * clothes, W * K, H * K)
