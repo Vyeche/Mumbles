@@ -23,6 +23,13 @@ Mumbles started from [OmiroAI/ulanzi-vibekey](https://github.com/OmiroAI/ulanzi-
 - Words go back to NineLives if you started talking there, and the knob erases whole words there.
 - `mumbles --toggle`, start at login, a sponsor button, and counts that need a yes and stay on the computer.
 
+**Added in 0.3.0**
+- Two more outfits for Byte, and four more colours for the badge.
+- Questions from AI agents, answered with the mic key, and lights on the key while one waits.
+- The key can also light up after talking, while ✓, ✗ and the knob work on the words. Off until switched on.
+- A low battery warning.
+- The installer's rule also covers the virtual keyboard Mumbles types with, and the keypad's own keys.
+
 **Different defaults:** speech is handled on this computer, on the processor, with the `large-v3-turbo` model.
 
 **Left out:** the Windows and Mac packaging, the `.deb`, and the background service.

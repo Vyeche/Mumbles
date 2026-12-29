@@ -44,7 +44,7 @@ icon.set_status(Indicator.IndicatorStatus.ACTIVE)
 
 
 def show(source, _condition):
-    line = source.readline()
+    line = source.readline().decode()
     if not line:
         Gtk.main_quit()
         return False
@@ -55,5 +55,6 @@ def show(source, _condition):
     return True
 
 
-GLib.io_add_watch(sys.stdin, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, show)
+# Unbuffered: a second line would wait unseen in the buffer until the next one
+GLib.io_add_watch(open(0, "rb", buffering=0), GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, show)
 Gtk.main()

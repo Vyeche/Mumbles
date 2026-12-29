@@ -24,7 +24,7 @@ from mumbles.control import ask  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SOCKETS = os.path.join(GLib.get_user_runtime_dir(), "ninelives-kitty-*")
-LANGUAGES = (("auto", "Work it out each time"), ("en", "English"), ("es", "Spanish"), ("fr", "French"),
+LANGUAGES = (("auto", "Automatic"), ("en", "English"), ("es", "Spanish"), ("fr", "French"),
              ("de", "German"), ("it", "Italian"), ("pt", "Portuguese"), ("nl", "Dutch"), ("pl", "Polish"),
              ("cs", "Czech"), ("sv", "Swedish"), ("da", "Danish"), ("no", "Norwegian"), ("fi", "Finnish"),
              ("ro", "Romanian"), ("hu", "Hungarian"), ("tr", "Turkish"), ("id", "Indonesian"))  # plain letters only
@@ -36,12 +36,13 @@ LIGHT = "@define-color accent_bg_color #5b3fd6; @define-color accent_color #4a2f
 DARK = "@define-color accent_bg_color #6a50e0; @define-color accent_color #b9abff;"
 HEADLINES = {
     "ready": ("Hold the mic key and talk", "Mumbles is ready"),
-    "listening": ("Listening", "Let go of the key and your words are typed"),
+    "listening": ("Listening", "Let go of the key when you are done"),
     "working": ("Working on it", "Your words are on their way"),
     "unplugged": ("Plug in the Vibe Key", "Mumbles can't find it"),
     None: ("Mumbles isn't running", "Open it from the app menu"),
 }
 METERS = (("bars", "Bars"), ("wave", "Wave"), ("hearts", "Hearts"), ("stars", "Stars"))
+OUTFITS = (("scarf", "Red scarf"), ("bear-scarf", "Bear hood and scarf"), ("bear-bow", "Bear hood with a bow"))
 SIDES = (("left", "Bottom left"), ("right", "Bottom right"))
 
 
@@ -51,6 +52,7 @@ class Byte(Gtk.DrawingArea):
         super().__init__(accessible_role=Gtk.AccessibleRole.IMG, content_width=190, content_height=158, halign=Gtk.Align.CENTER)
         self.prefs, self.clicks, self.last = prefs, 0, 0
         self.actor = actor.Byte(95)
+        self.actor.wears = self.actor.wants = prefs["outfit"]
         self.actor.up.goal = self.actor.up.value = 1.0
         self.art = {}
         self.set_draw_func(self.draw)
@@ -81,6 +83,7 @@ class Byte(Gtk.DrawingArea):
         # Only breathing: 20 pictures a second are plenty. Hidden windows don't tick at all.
         if self.last and now - self.last < (0.05 if self.actor.quiet and self.actor.t > 1 else 0):
             return True
+        self.actor.wants = self.prefs["outfit"]
         if moves:
             self.actor.move(min(0.1, now - self.last) if self.last else 0.016)
             self.queue_draw()
@@ -90,10 +93,10 @@ class Byte(Gtk.DrawingArea):
     def moves(self):
         return self.prefs["animations"] and Gtk.Settings.get_default().props.gtk_enable_animations
 
-    def picture(self, name):
-        if name not in self.art:
-            self.art[name] = cairo.ImageSurface.create_from_png(str(ROOT / "assets" / "byte" / f"{name}.png"))
-        return self.art[name]
+    def picture(self, outfit, name):
+        if (outfit, name) not in self.art:
+            self.art[outfit, name] = cairo.ImageSurface.create_from_png(str(P.drawings(outfit) / f"{name}.png"))
+        return self.art[outfit, name]
 
     def draw(self, _area, cr, width, height):
         byte, floor = self.actor, height - 10
@@ -111,7 +114,7 @@ class Byte(Gtk.DrawingArea):
         cr.translate(width / 2, floor - byte.height * 1.1)
         cr.rotate(byte.lean.value)
         cr.scale(across * 0.55, up * 0.55)
-        cr.set_source_surface(self.picture(byte.drawing), -150, -270)
+        cr.set_source_surface(self.picture(byte.wears, byte.drawing), -150, -270)
         cr.paint()
 
 
@@ -120,7 +123,10 @@ class Window(Adw.ApplicationWindow):
         super().__init__(application=app, title="Mumbles", default_width=520, default_height=760)
         self.prefs = P.Prefs()
         if not self.prefs.path.exists():
-            self.prefs["byte"] = self.prefs["byte"]  # saves the file, so this opens by itself only once
+            try:
+                self.prefs["byte"] = self.prefs["byte"]  # saves the file, so this opens by itself only once
+            except OSError:
+                pass  # each change says so when it can't be saved
         self.styles = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.styles,
                                                   Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -157,11 +163,13 @@ class Window(Adw.ApplicationWindow):
         talking = Adw.PreferencesGroup(title="Talking")
         page.add(talking)
         talking.add(self.choice("language", "Language you speak", LANGUAGES,
-                                "Picking one makes Mumbles about twice as fast"))
+                                "Picking one is about twice as fast"))
         ninelives = bool(glob.glob(SOCKETS))  # those choices mean nothing without it
         if ninelives:
             talking.add(self.switch("right_tab", "Go back to NineLives",
                                     "If you began there, your words go there, even if you switch windows"))
+        talking.add(self.switch("battery", "Low battery warning", "Byte tells you when the Vibe Key needs charging"))
+        talking.add(self.switch("lights_text", "Light up after I talk", "The Vibe Key glows while ✓, ✗ and the knob work on your words"))
         login = Adw.SwitchRow(title="Start when I log in", active=P.at_login())
         login.connect("notify::active", self.login_changed)
         talking.add(login)
@@ -175,13 +183,23 @@ class Window(Adw.ApplicationWindow):
         fun = Adw.PreferencesGroup(title="Byte")
         page.add(fun)
         fun.add(self.switch("byte", "Stand on the badge", act="wave", show=True))
+        fun.add(self.choice("outfit", "Outfit", OUTFITS, act="wave", show=True))
         fun.add(self.switch("animations", "Move around", "Off keeps Byte and the badge still", act="poke", show=True))
         fun.add(self.switch("sounds", "Sounds", "Soft notes when it listens, types or takes back"))
         fun.add(self.switch("celebrate", "Celebrate", "A little party after 10, 25, 50, 100 phrases", act="tada"))
         fun.add(self.switch("bedtime", "Bedtime", "Byte gets drowsy after 11 in the evening", act="sleepy"))
 
-        private = Adw.PreferencesGroup(title="Privacy", description="Your voice and words never leave this computer, "
-                                       "unless you set up a speech server yourself.")
+        agents = Adw.PreferencesGroup(title="AI agents", description="Your answer goes to the agent that asked, which may "
+                                      "send it on to its AI service.")
+        page.add(agents)
+        agents.add(self.switch("questions", "Let AI agents ask me", "A question shows on the badge. Hold the mic key to "
+                               "answer", act="wave"))
+        self.lights = self.switch("lights", "Light up the Vibe Key", "While a question waits, if the key is awake")
+        self.lights.set_sensitive(self.prefs["questions"])  # there is nothing to light up for without questions
+        agents.add(self.lights)
+
+        private = Adw.PreferencesGroup(title="Privacy", description="Your voice and words stay on this computer, unless "
+                                       "you set up a speech server or answer an AI agent.")
         page.add(private)
         self.counts = self.switch("usage", "Anonymous counts", "Kept on this computer for now. Nothing is sent.")
         private.add(self.counts)
@@ -265,6 +283,8 @@ class Window(Adw.ApplicationWindow):
             self.refresh_report()
             if self.asking:
                 self.asking.set_visible(False)  # answered, here or under Privacy
+        if name == "questions":
+            self.lights.set_sensitive(value)
         if name == "sounds" and value:
             threading.Thread(target=ask, args=("chime",), daemon=True).start()
         if act:

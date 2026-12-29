@@ -1,0 +1,112 @@
+namespace mumbles_blood
+
+// Lets an AI agent ask the person at this computer one short question, through Mumbles.
+// The person holds the mic key on the Vibe Key and answers. See docs/AGENTS-ASK.md.
+
+/// What came back from Mumbles: a word, and what was said when the word is "answer".
+pub struct Reply { pub word: str, pub said: str }
+
+/// Splits Mumbles' line. Only "answer" carries words; anything else is a reason there are none.
+pub fn read_reply(line: str) -> Reply {
+    let clean = line.trim()
+    let parts = clean.split("\t")
+    if parts.len() == 2 && parts[0] == "answer" {
+        return Reply { word: "answer", said: parts[1].clone() }
+    }
+    Reply { word: parts[0].clone(), said: "" }
+}
+
+/// Why there is no answer, in words an agent can act on.
+pub fn reason(word: str) -> str {
+    match word {
+        "skipped" => "They skipped the question. Don't ask it again; carry on without it, or stop.",
+        "late" => "Nobody answered in time. They may be away.",
+        "busy" => "Mumbles is busy, or it is too soon after the last question. Wait half a minute.",
+        "long" => "The question doesn't fit. Use at most three lines of 21 letters, and a name of at most 16.",
+        "unreadable" => "The badge can't show some of those signs. Use plain letters on one line.",
+        "unseen" => "The question couldn't be shown on a screen.",
+        "off" => "Questions are switched off. The person can allow them in the Mumbles settings.",
+        _ => "Mumbles gave no answer.",
+    }
+}
+
+@derive(Copy, Eq, Show) pub enum Choice { Yes, No, Unclear }
+
+/// The words in what was said, in small letters and without punctuation.
+fn words(said: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let word = ""
+    for b in std.bytes.of_str(said.replace("’", "'")) {
+        let small = if b >= 65 && b <= 90 { b + 32 } else { b }
+        if small >= 97 && small <= 122 { word.push_byte(small) }
+        else if small >= 128 || small >= 48 && small <= 57 { word.push_byte(120) } // other letters: a word we don't know
+        else if b != 39 && !word.is_empty() { out.push(word.clone()); word = "" }
+    }
+    if !word.is_empty() { out.push(word.clone()) }
+    out
+}
+
+/// Yes or no, and never a guess. Any "no" is a no. A yes counts only when nothing else was said
+/// than yes and a few polite words: "yes, but wait", "yes, I refuse" and "yes?" are unclear.
+pub fn choice(said: str) -> Choice {
+    let yes: Vec<str> = ["yes", "yeah", "yep", "yup", "sure", "okay", "ok"]
+    let no: Vec<str> = ["no", "nope", "nah", "never", "dont", "stop", "cancel"]
+    let polite: Vec<str> = ["please", "thanks", "thank", "you", "do", "it", "go", "ahead", "definitely", "absolutely"]
+    if said.contains("?") { return .Unclear }
+    let heard = words(said)
+    if heard.is_empty() { return .Unclear }
+    for w in heard { if no.contains(w) { return .No } }
+    if !yes.contains(heard[0]) { return .Unclear }
+    for w in heard { if !yes.contains(w) && !polite.contains(w) { return .Unclear } }
+    .Yes
+}
+
+/// Shows a question on the Mumbles badge and waits until the person answers it with the mic key.
+pub fn ask(path: str, name: str, question: str) -> Reply needs { std.sys.Unix, std.sys.Net } fails { std.sys.IoError, std.Malformed } {
+    let fd = std.sys.Unix.connect(path)?
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.send(fd, std.bytes.of_str("$name\t$question\n").view_of())?
+    hear(fd)?
+}
+
+/// Mumbles' reply on an open connection.
+fn hear(fd: std.os.Fd) -> Reply needs { std.sys.Net } fails { std.sys.IoError, std.Malformed } {
+    let into = std.bytes.Bytes.new()
+    loop {
+        let got = std.sys.Net.recv_upto(fd, mut into, 4096)?
+        if got == 0 || into.view_of()[into.len() - 1] == 10 { break }
+    }
+    read_reply(into.to_str()?)
+}
+test "an answer carries the words" {
+    let r = read_reply("answer\tYes, merge it.\n")
+    assert r.word == "answer" && r.said == "Yes, merge it."
+}
+
+test "skipped carries none" {
+    let r = read_reply("skipped\n")
+    assert r.word == "skipped" && r.said == ""
+}
+
+test "yes only when it is clear" {
+    assert choice("Yes, please do it, thank you.") == .Yes
+    assert choice("Okay!") == .Yes
+    assert choice("Yes, but wait for the tests.") == .Unclear
+    assert choice("I like the red one") == .Unclear
+    assert choice("") == .Unclear
+}
+
+test "a yes with anything else in it is unclear" {
+    let said: Vec<str> = ["Yes, I refuse", "Okay, I'd rather you didn't", "Yes, that wouldn't be good", "Okay, forget it",
+        "Sure, when the tests pass", "Yes, tomorrow", "Yes?", "Ok, why?", "Yeah, reject it", "Sure, I guess",
+        "Okay, don`t do it", "Yes, nothing", "Yes, нет", "Yes, não", "Yes 5", "Yes, merge the other one", "Correct it, please."]
+    for s in said { assert choice(s) != .Yes }
+}
+
+test "any no is a no" {
+    assert choice("No.") == .No
+    assert choice("Yes, no, don't do it") == .No
+    assert choice("Please don't") == .No
+    assert choice("Okay, don’t do it") == .No
+    assert choice("Yes, it isn’t ready") == .Unclear
+}

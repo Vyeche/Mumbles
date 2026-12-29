@@ -23,7 +23,7 @@ def report(path=PATH) -> dict:
         saved = json.loads(Path(path).read_text())
         saved = saved["counts"] if saved["month"] == month else {}
         counts = {name: max(0, int(saved.get(name, 0))) for name in NAMES}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, ValueError, OverflowError, KeyError, TypeError, AttributeError):
         counts = dict.fromkeys(NAMES, 0)
     return {"app": "Mumbles", "version": __version__, "month": month, "counts": counts}
 

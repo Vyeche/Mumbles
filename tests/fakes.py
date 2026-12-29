@@ -58,7 +58,7 @@ class NineLives:
 
 class Badge:
     def __init__(self):
-        self.turn, self.text = 0, None
+        self.turn, self.text, self.there = 0, None, True
 
     def show(self, text, seconds=0):
         self.turn += 1
@@ -70,10 +70,13 @@ class Badge:
             self.text = None
 
     def showing(self, turn):
-        return turn == self.turn
+        return bool(turn) and turn == self.turn
 
-    def listening(self, recorder):
-        self.show("Listening")
+    def seen(self, turn):
+        return self.showing(turn) and self.there
+
+    def listening(self, recorder, msg="Listening"):
+        self.show(msg)
 
 
 class Recorder:
@@ -126,6 +129,7 @@ class Rig:
         out = NS(write=lambda *a: self.passed_on.append(a), syn=lambda: None, close=lambda: None)
         device = self.device = app.device = AU05Device(**app.device_handlers())
         device.is_linux = True
+        device.connect = lambda: False  # never look for a real Vibe Key
         device.hidraw1_fd = os.pipe()[0]
         device.kbd, device.mouse, device.kbd_out, device.mouse_out = Node(), Node(), out, out
         threading.Thread(target=device.run, daemon=True).start()

@@ -1,16 +1,22 @@
 # Mumbles
 
+[![release](https://img.shields.io/github/v/release/Vyeche/Mumbles?sort=semver)](https://github.com/Vyeche/Mumbles/releases)
 [![License](https://img.shields.io/github/license/Vyeche/Mumbles)](LICENSE)
 [![checks](https://github.com/Vyeche/Mumbles/actions/workflows/gauntlet.yml/badge.svg?branch=main)](https://github.com/Vyeche/Mumbles/actions/workflows/gauntlet.yml)
 [![CodeQL](https://github.com/Vyeche/Mumbles/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/Vyeche/Mumbles/actions/workflows/github-code-scanning/codeql)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Vyeche/Mumbles/badge)](https://scorecard.dev/viewer/?uri=github.com/Vyeche/Mumbles)
-[![release](https://img.shields.io/github/v/release/Vyeche/Mumbles?sort=semver)](https://github.com/Vyeche/Mumbles/releases)
-[![All Contributors](https://img.shields.io/github/all-contributors/Vyeche/Mumbles?color=5b3fd6&label=contributors)](#contributors)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 [![Sponsor](https://img.shields.io/github/sponsors/Vyeche?label=Sponsor&logo=GitHub)](https://github.com/sponsors/Vyeche)
+[![Tested on Pop!_OS 24.04 with COSMIC](https://img.shields.io/badge/tested%20on-Pop!__OS%2024.04%20%7C%20COSMIC-48b9c7)](#tested-on)
+[![All Contributors](https://img.shields.io/github/all-contributors/Vyeche/Mumbles?color=5b3fd6&label=contributors)](#contributors)
+[![CodeRabbit reviews](https://img.shields.io/coderabbit/prs/github/Vyeche/Mumbles?label=CodeRabbit%20reviews&color=FF570A)](https://coderabbit.ai)
+[![Dependabot](https://github.com/Vyeche/Mumbles/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/Vyeche/Mumbles/actions/workflows/dependabot/dependabot-updates)
 
 Hold a key, talk, let go, and your words are typed into whatever window you are in.
 
 Mumbles is for the **Ulanzi Vibe Key (AU05)** on Linux. Ulanzi's own app only runs on Windows and Mac. Your voice is turned into text on your own computer: no account, no cloud, and your words are never logged.
+
+Made and tested on **Pop!_OS 24.04 with COSMIC**. Other Linux desktops may work, but haven't been tested. [More about that](#tested-on).
 
 [![Watch the Mumbles video on YouTube: a 34-second mock-up of how it works](docs/video.png)](https://youtube.com/shorts/ADyzPL9PCME)
 
@@ -29,11 +35,11 @@ Mumbles is for the **Ulanzi Vibe Key (AU05)** on Linux. Ulanzi's own app only ru
 
 **When does the knob move through text?** Right after you talk, or after a quick push. A badge at the bottom left says so. When no badge is showing, the knob scrolls and zooms as usual. It goes back to scrolling when you press ✓, or after 30 seconds without use.
 
-![The badges Mumbles shows: listening, working on it, knob by letters, knob by words, erasing words, and didn't catch that](docs/badges.png)
+![The badges Mumbles shows: listening, working on it, knob by letters, knob by words, erasing words, didn't catch that, and a question from an AI agent](docs/badges.png)
 
 ## Install
 
-You need Linux with Wayland, PipeWire, [uv](https://docs.astral.sh/uv/), and [kitty](https://sw.kovidgoyal.net/kitty/) for the on-screen badge. Without kitty, everything but the badge works. Downloads come to about 2 GB.
+You need Linux with Wayland, PipeWire, [uv](https://docs.astral.sh/uv/), and kitty for the on-screen badge. Use [kitty's own installer](https://sw.kovidgoyal.net/kitty/binary/): the one from your package manager may be too old to show the badge. Without the badge, everything but the questions from AI agents still works. Downloads come to about 2 GB.
 
 ```
 git clone https://github.com/Vyeche/Mumbles.git
@@ -41,7 +47,9 @@ cd Mumbles
 ./install.sh
 ```
 
-It then shows one command to paste, which lets the person logged in at the computer use the Vibe Key. Unplug the USB receiver and plug it back in after that.
+It then shows one command to paste, which lets the person logged in at the computer use the Vibe Key, and lets Mumbles type through a virtual keyboard. Restart the computer after that.
+
+To update, run `git pull` and `./install.sh` in the Mumbles folder, then start Mumbles again. If it shows a command, paste that too.
 
 Keep the folder: Mumbles runs from there. If you move it, run `./install.sh` again.
 
@@ -59,7 +67,7 @@ Quit Mumbles from the top bar icon and delete these:
 - `/etc/udev/rules.d/70-ulanzi-au05.rules` (needs your password)
 - the Mumbles folder
 
-Your settings are in `~/.config/mumbles`, and the speech model is in `~/.cache/huggingface`.
+Your settings are in `~/.config/mumbles`, the counts in `~/.local/state/mumbles`, the sounds in `~/.cache/mumbles`, and the speech model is in `~/.cache/huggingface`.
 
 ## The icon in the top bar
 
@@ -88,8 +96,12 @@ Open them from the top bar icon. Changes work straight away.
 
 - **Language you speak:** pick yours and your words appear about twice as fast. Otherwise Mumbles works out the language each time.
 - **Badge:** choose Night, Day, Grape, Pine, Lake, Sand or Rose. Automatic matches NineLives when it is open. Pick a sound meter (bars, wave, hearts or stars) and a side of the screen.
+- **Byte's outfit:** a red scarf, a bear hood with a scarf, or a bear hood with a bow.
 - **Byte:** whether Byte stands on the badge, moves, celebrates, and gets sleepy at night. The badge also keeps still if your desktop is set to reduce animations.
 - **Sounds:** soft notes when Mumbles listens, types or takes back. Switch them off any time.
+- **Low battery warning:** Byte tells you when the Vibe Key needs charging.
+- **Light up after I talk:** off until you switch it on. The whole Vibe Key glows after a phrase, while ✓ sends it, ✗ takes it back and the knob moves through it. It goes dark while you talk, when you press ✓, and after 30 seconds without use. The key saves its lights each time they change, and we don't know how many changes it can take.
+- **Let AI agents ask me:** off until you switch it on. An agent's question shows on the badge, and the Vibe Key lights up if it is awake. Hold the mic key to answer, or press ✗ to skip. Your words go only to the program that asked: Mumbles doesn't type or save them. [How to connect an agent](docs/AGENTS-ASK.md).
 - **Start when I log in.**
 
 ### For NineLives
@@ -118,13 +130,13 @@ The knob's timing is at the top of `src/mumbles/main.py`, and the badge's place 
 
 ## Privacy
 
-Your voice and words stay on this computer and are never saved, unless you set up a speech server of your own in `config.toml`.
+Your voice and words stay on this computer and are never saved, unless you set up a speech server of your own in `config.toml`. If you let AI agents ask you things, your answer goes to the agent that asked, and most agents send it on to their AI service.
 
 Mumbles asks once whether it may count how it is used: only numbers, such as phrases this month. Without a yes it counts nothing. The counts stay on this computer, there is nowhere to send them yet, and the settings show them exactly.
 
 ## Tested on
 
-One computer: Pop!_OS 24.04 with COSMIC, two 1920x1200 screens, a US keyboard, and the Vibe Key's USB receiver. Other setups may need changes. Other keyboard layouts will get some symbols wrong. Mumbles types plain letters from a to z, so languages with other alphabets, such as Russian or Japanese, don't work yet.
+One computer: Pop!_OS 24.04 with COSMIC, two 1920x1200 screens, a US keyboard, and the Vibe Key's USB receiver. Other setups may need changes. On a screen set to more than 100% scale, the badge may be in the wrong place or missing. Other keyboard layouts will get some symbols wrong. Mumbles types plain letters from a to z, so languages with other alphabets, such as Russian or Japanese, don't work yet.
 
 ## Help out
 
@@ -142,9 +154,11 @@ Mumbles is free, under the MIT license. If it helps you, you can [sponsor Vyeche
 
 Made by Vye with help from Claude, an AI.
 
-Byte is drawn by Vye, and also lives in [Terminal Launcher](https://github.com/Vyeche/TerminalLauncher).
+Byte is vibe-coded with AI, based on a drawing Vye's girlfriend made. Byte also lives in [Terminal Launcher](https://github.com/Vyeche/TerminalLauncher).
 
 Mumbles is built on [Typist](https://github.com/OmiroAI/ulanzi-vibekey) by Jakub (OmiroAI), which worked out how to talk to the Vibe Key. Thank you! Both are under the [MIT license](LICENSE). What changed is in [docs/CHANGES.md](docs/CHANGES.md).
+
+How to control the key's lights comes from [open-au05](https://github.com/2lab-ai/open-au05) by 2lab.ai (MIT) and the projects it builds on. Thank you too!
 
 Not made or endorsed by Ulanzi.
 

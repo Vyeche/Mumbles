@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs Mumbles in this folder. Run it as yourself, not with sudo; safe to run again.
-# It downloads Python packages (PyPI) and the speech model (Hugging Face, about 1.6 GB),
+# It downloads Python packages (PyPI), Python 3.12 itself through uv if this computer has none, and the speech model (Hugging Face, about 1.6 GB),
 # links the command into ~/.local/bin, adds Mumbles to the app menu, and starts it at login. It never asks for your password.
 set -e
 cd "$(dirname "$(readlink -f "$0")")"
@@ -41,9 +41,15 @@ if [ $at_login = yes ]; then mkdir -p "$(dirname "$login")"; cp "$entry" "$login
 from gi.repository import Adw, Gtk; import cairo; assert (Adw.MAJOR_VERSION, Adw.MINOR_VERSION) >= (1, 4) and Gtk.MINOR_VERSION >= 12' 2>/dev/null ||
   echo "Note: for the settings window, install gir1.2-adw-1, gir1.2-gtk-4.0 and python3-gi-cairo (libadwaita 1.4, GTK 4.12 or newer)."
 rule=70-ulanzi-au05.rules
-if ! ls /etc/udev/rules.d/$rule >/dev/null 2>&1; then
+if ! cmp -s udev/$rule /etc/udev/rules.d/$rule; then
+  restart=yes
   echo
-  echo "One step needs your password. Paste this, then unplug the Vibe Key's receiver and plug it back in:"
-  echo "  sudo cp '$PWD/udev/$rule' /etc/udev/rules.d/ && sudo udevadm control --reload"
+  echo "One step needs your password. Without it, Mumbles may not find the Vibe Key or be able to type. Paste this, then restart the computer:"
+  echo "  sudo cp '$PWD/udev/$rule' /etc/udev/rules.d/"
 fi
-echo "Done. Open Mumbles from the app menu, or type: mumbles"
+kitty=~/.local/kitty.app/bin/kitty; [ -x "$kitty" ] || kitty=$(command -v kitty || true)
+if [ -z "$kitty" ] || ! "$kitty" +kitten panel --help 2>/dev/null | grep -q -- --start-as-hidden; then
+  echo "Note: for the on-screen badge, use kitty's own installer: https://sw.kovidgoyal.net/kitty/binary/"
+fi
+if [ "${restart:-no}" = yes ]; then echo "Done. After the restart, open Mumbles from the app menu, or type: mumbles"
+else echo "Done. Open Mumbles from the app menu, or type: mumbles"; fi
