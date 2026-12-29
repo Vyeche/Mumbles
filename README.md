@@ -18,7 +18,7 @@ Mumbles is for the **Ulanzi Vibe Key (AU05)** on Linux. Ulanzi's own app only ru
 
 Made and tested on **Pop!_OS 24.04 with COSMIC**. Other Linux desktops may work, but haven't been tested. [More about that](#tested-on).
 
-[![Watch the Mumbles 0.3.0 video on YouTube: a 31-second mock-up, drawn and not the real key, of an AI agent asking a question that you answer out loud](docs/video.png)](https://youtube.com/shorts/ds7Ymk1Vfb8)
+[![Watch the Mumbles 0.3.0 video on YouTube, a 33-second mock-up. The picture is drawn, not the real key: Byte talks into the Vibe Key while a finger holds its mic button](docs/video.png)](https://youtube.com/shorts/D2lT2ji_KEc)
 
 ![The badge while someone talks: Byte, a small white figure with a red scarf, stands on it while a sound meter moves, walks up and down while Mumbles works, and jumps with confetti after 25 phrases](docs/mumbles.gif)
 
