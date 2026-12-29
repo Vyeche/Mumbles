@@ -12,4 +12,4 @@ mumbles-ask --mcp Claude                                # for agents that use MC
 
 How to build it, connect an agent and read its replies is in [the guide](https://github.com/Vyeche/Mumbles/blob/main/docs/AGENTS-ASK.md).
 
-Experimental: Blood itself is at an early stage, and the MCP part has been tested with our own test program only. It reaches nothing but Mumbles' own socket on your computer. To report a security problem, see [SECURITY.md](https://github.com/Vyeche/Mumbles/blob/main/SECURITY.md).
+Experimental: Blood itself is at an early stage, and the MCP part has been tried with our own test program and once with Claude Code. It reaches nothing but Mumbles' own socket on your computer. To report a security problem, see [SECURITY.md](https://github.com/Vyeche/Mumbles/blob/main/SECURITY.md).
