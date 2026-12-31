@@ -8,7 +8,7 @@ import cairo
 import numpy as np
 
 ART = Path(__file__).resolve().parents[1] / "assets" / "byte"
-for folder in (ART, *(ART / name for name in ("bear-scarf", "bear-bow", "bear-hat", "bear-suit", "bear-black", "bear-black-red", "halloween",
+for folder in (ART, *(ART / name for name in ("bear-scarf", "bear-bow", "bear-hat", "bear-black", "bear-black-red", "halloween",
                                               "leather-jacket"))):
     packed = {}
     for path in sorted(folder.glob("byte-*.png")):
