@@ -96,7 +96,7 @@ Open them from the top bar icon. Changes work straight away.
 
 - **Language you speak:** pick yours and your words appear about twice as fast. Otherwise Mumbles works out the language each time.
 - **Badge:** choose Night, Day, Grape, Pine, Lake, Sand or Rose. Automatic matches NineLives when it is open. Pick a sound meter (bars, wave, hearts or stars) and a side of the screen.
-- **Byte's outfit:** a red scarf, a bear hood with a scarf, a bear hood with a bow, a sun hat with bear ears, or a bear snow suit.
+- **Byte's outfit:** a red scarf, a bear hood with a scarf, a bear hood with a bow, a sun hat with bear ears, a bear snow suit, a black bear suit with a green or a red bow, a Halloween costume with an axe, or a leather jacket and glasses.
 - **Byte:** whether Byte stands on the badge, moves, celebrates, and gets sleepy at night. The badge also keeps still if your desktop is set to reduce animations.
 - **Sounds:** soft notes when Mumbles listens, types or takes back. Switch them off any time.
 - **Low battery warning:** Byte tells you when the Vibe Key needs charging.
