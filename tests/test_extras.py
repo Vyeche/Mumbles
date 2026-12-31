@@ -579,6 +579,13 @@ class Looks(unittest.TestCase):
                 self.assertEqual(set(art.files), names, outfit)
                 self.assertTrue(all((drawings(outfit) / f"{n}.png").exists() for n in names), outfit)
 
+    def test_an_outfit_that_was_taken_out_becomes_the_scarf(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "prefs.json"
+            path.write_text('{"outfit": "bear-suit", "meter": "wave"}')
+            prefs = Prefs(path)
+            self.assertEqual((prefs["outfit"], prefs["meter"]), ("scarf", "wave"))
+
     def test_changes_clothes_inside_a_squash(self):
         now, prefs = [0.0], Prefs(None)
         scene = badge_look.Scene(prefs, clock=lambda: now[0])

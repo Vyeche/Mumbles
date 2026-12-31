@@ -38,6 +38,9 @@ Mumbles started from [OmiroAI/ulanzi-vibekey](https://github.com/OmiroAI/ulanzi-
 - A Halloween costume for Byte: a red hood with bear ears, a cape and an axe.
 - A leather jacket, glasses and grey hair for Byte.
 
+**Taken out in 0.5.1**
+- The brown bear snow suit. If you had picked it, Byte wears the red scarf again.
+
 **Different defaults:** speech is handled on this computer, on the processor, with the `large-v3-turbo` model.
 
 **Left out:** the Windows and Mac packaging, the `.deb`, and the background service.

@@ -43,7 +43,7 @@ HEADLINES = {
 }
 METERS = (("bars", "Bars"), ("wave", "Wave"), ("hearts", "Hearts"), ("stars", "Stars"))
 OUTFITS = (("scarf", "Red scarf"), ("bear-scarf", "Bear hood and scarf"), ("bear-bow", "Bear hood with a bow"),
-           ("bear-hat", "Bear sun hat"), ("bear-suit", "Bear snow suit"),
+           ("bear-hat", "Bear sun hat"),
            ("bear-black", "Black bear, green bow"), ("bear-black-red", "Black bear, red bow"),
            ("halloween", "Halloween costume"), ("leather-jacket", "Leather Jacket Midlife Crisis"))
 SIDES = (("left", "Bottom left"), ("right", "Bottom right"))

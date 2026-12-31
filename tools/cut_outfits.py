@@ -22,11 +22,11 @@ PLACES = {
     "9": (8, 29, 26), "10": (9, 23, 26), "tada": (10, 23, 24), "12": (11, 11, 26),
     "13": (12, 25, 68), "14": (13, 27, 68), "16": (15, 26, 72),
 }
-OUTFITS = ("bear-scarf", "bear-bow", "bear-hat", "bear-suit", "bear-black", "bear-black-red", "halloween",
+OUTFITS = ("bear-scarf", "bear-bow", "bear-hat", "bear-black", "bear-black-red", "halloween",
            "leather-jacket")
 HOLES = {("bear-hat", "tada"): ((101, 128), (200, 128))}  # paper that shows between the hat and the raised arms
 RED = {"bear-hat": (0.82, 0.78, 0.74)}  # its red was lighter than the winter hoods'; this makes it the same
-SUITS = ("bear-suit", "bear-black", "bear-black-red", "halloween", "leather-jacket")  # light parts that aren't paper, and arms to leave as drawn
+SUITS = ("bear-black", "bear-black-red", "halloween", "leather-jacket")  # light parts that aren't paper, and arms to leave as drawn
 LIFTED = {("halloween", "16"): 37}  # the axe on the floor, which would lie over the badge's title
 
 

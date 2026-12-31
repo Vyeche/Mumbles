@@ -24,7 +24,7 @@ SHOWN = [  # look, message, seconds since it appeared, other settings
     ("night", M.MSG_WORDS.but(byte="tada", bubble="25 phrases!"), 0.75, {"outfit": "bear-hat"}),
     ("ninelives", badge_look.LISTENING, 6.5, {"meter": "wave"}),
     ("ninelives", M.MSG_DELETE_WORDS, 1.0, {"outfit": "bear-black-red"}),
-    ("day", M.MSG_NOTHING, 1.0, {"outfit": "bear-suit"}),
+    ("day", M.MSG_NOTHING, 1.0, {}),
     ("grape", M.MSG_LETTERS, 40.0, {}),
     ("pine", M.MSG_WORDS, 1.0, {"outfit": "bear-black"}),
     ("lake", badge_look.LISTENING, 1.0, {"meter": "stars", "outfit": "bear-bow"}),
