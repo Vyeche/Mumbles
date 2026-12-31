@@ -22,10 +22,12 @@ PLACES = {
     "9": (8, 29, 26), "10": (9, 23, 26), "tada": (10, 23, 24), "12": (11, 11, 26),
     "13": (12, 25, 68), "14": (13, 27, 68), "16": (15, 26, 72),
 }
-OUTFITS = ("bear-scarf", "bear-bow", "bear-hat", "bear-suit")
+OUTFITS = ("bear-scarf", "bear-bow", "bear-hat", "bear-suit", "bear-black", "bear-black-red", "halloween",
+           "leather-jacket")
 HOLES = {("bear-hat", "tada"): ((101, 128), (200, 128))}  # paper that shows between the hat and the raised arms
 RED = {"bear-hat": (0.82, 0.78, 0.74)}  # its red was lighter than the winter hoods'; this makes it the same
-SUITS = ("bear-suit",)  # cover all of Byte: light ears that aren't paper, and arms that are short already
+SUITS = ("bear-suit", "bear-black", "bear-black-red", "halloween", "leather-jacket")  # light parts that aren't paper, and arms to leave as drawn
+LIFTED = {("halloween", "16"): 37}  # the axe on the floor, which would lie over the badge's title
 
 
 def near(mask, steps=1):
@@ -63,6 +65,18 @@ def cut(cell, original, holes=()):
     alpha[edge] = np.clip(1 - (high[edge] - 12) / np.maximum(around[edge] - 30, 1), 0, 1)
     colour = np.where(outside[..., None], 0, cell)
     return np.dstack([colour * alpha[..., None], alpha * 255])
+
+
+def lifted(drawing, by):
+    """What lies on its own at the bottom, moved up a little, in front of Byte."""
+    there = drawing[..., 3] > 0
+    piece = np.zeros_like(there)
+    piece[np.nonzero(there.any(1))[0][-1]] = True
+    piece &= there
+    while (grown := near(piece) & there).sum() > piece.sum():
+        piece = grown
+    front = np.roll(np.where(piece[..., None], drawing, 0), -by, axis=0)
+    return np.where(piece[..., None], 0, drawing) * (1 - front[..., 3:] / 255) + front
 
 
 def redder(sheet, by):
@@ -107,11 +121,13 @@ if __name__ == "__main__":
         for name, (n, dx, dy) in PLACES.items():
             row, column = divmod(n, 4)
             cell = sheet[ROWS[row]:ROWS[row + 1], column * WIDE:(column + 1) * WIDE]
-            page = np.full((H + 60, W + 60, 3), 255.0)   # with room for what sticks out
-            page[30 + dy:30 + dy + cell.shape[0], 30 + dx:30 + dx + WIDE] = cell[:H + 30 - dy, :W + 30 - dx]
+            page = np.full((H + 90, W + 60, 3), 255.0)   # with room for what sticks out
+            page[30 + dy:30 + dy + cell.shape[0], 30 + dx:30 + dx + WIDE] = cell[:H + 60 - dy, :W + 30 - dx]
             suit = outfit in SUITS
             alpha = None if suit else picture(FOLDER / "plain" / f"byte-{name}.png")[..., 3]
-            drawing = surface(cut(page[30:-30, 30:-30], alpha, HOLES.get((outfit, name), ())), W, H)
+            up = LIFTED.get((outfit, name), 0)
+            drawing = cut(page[30:-30 if up else -60, 30:-30], alpha, HOLES.get((outfit, name), ()))
+            drawing = surface(lifted(drawing, up)[:H] if up else drawing, W, H)
             if suit:
                 drawing.write_to_png(str(FOLDER / outfit / f"byte-{name}.png"))
                 continue

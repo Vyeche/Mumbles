@@ -17,7 +17,8 @@ ENTRY = "net.vyechi.Mumbles.desktop"
 
 DEFAULTS = {
     "byte": True,           # Byte stands on the badge
-    "outfit": "scarf",      # what Byte wears: scarf, or with bear ears: bear-scarf, bear-bow, bear-hat, bear-suit
+    "outfit": "scarf",      # what Byte wears: scarf, or with bear ears: bear-scarf, bear-bow, bear-hat, bear-suit,
+                            # bear-black (green bow), bear-black-red, halloween, leather-jacket
     "animations": True,
     "celebrate": True,      # a ta-da after 10, 25, 50, 100... phrases
     "bedtime": True,        # Byte gets drowsy late in the evening
@@ -36,7 +37,7 @@ DEFAULTS = {
 }
 CHOICES = {
     "colours": ("ninelives", "night", "day", "grape", "pine", "lake", "sand", "rose"),
-    "outfit": ("scarf", "bear-scarf", "bear-bow", "bear-hat", "bear-suit"),
+    "outfit": ("scarf", "bear-scarf", "bear-bow", "bear-hat", "bear-suit", "bear-black", "bear-black-red", "halloween", "leather-jacket"),
     "meter": ("bars", "wave", "hearts", "stars"),
     "side": ("left", "right"),
 }

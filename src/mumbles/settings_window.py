@@ -15,7 +15,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mumbles import actor, prefs as P, usage  # noqa: E402
@@ -43,7 +43,9 @@ HEADLINES = {
 }
 METERS = (("bars", "Bars"), ("wave", "Wave"), ("hearts", "Hearts"), ("stars", "Stars"))
 OUTFITS = (("scarf", "Red scarf"), ("bear-scarf", "Bear hood and scarf"), ("bear-bow", "Bear hood with a bow"),
-           ("bear-hat", "Bear sun hat"), ("bear-suit", "Bear snow suit"))
+           ("bear-hat", "Bear sun hat"), ("bear-suit", "Bear snow suit"),
+           ("bear-black", "Black bear, green bow"), ("bear-black-red", "Black bear, red bow"),
+           ("halloween", "Halloween costume"), ("leather-jacket", "Leather Jacket Midlife Crisis"))
 SIDES = (("left", "Bottom left"), ("right", "Bottom right"))
 
 
@@ -252,13 +254,44 @@ class Window(Adw.ApplicationWindow):
                     r.set_active(bool(self.prefs[name])))  # shows what is saved, also if saving failed
         return row
 
+    @staticmethod
+    def names(row, wide, tick=False):
+        """Shows the names of a choice in full, in its open list with a tick at the picked one."""
+        def setup(_, item):
+            box = Gtk.Box(spacing=6)
+            box.append(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=wide))
+            if tick:
+                box.append(Gtk.Image(icon_name="object-select-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION))
+            item.set_child(box)
+
+        def bind(_, item):
+            box, words = item.get_child(), item.get_item()
+            box.get_first_child().set_label(words.get_string())
+            if tick:
+                def mark(*_):
+                    box.get_last_child().set_opacity(row.get_selected_item() == words)
+                mark()
+                item.watch = row.connect("notify::selected-item", mark)
+
+        def unbind(_, item):
+            if tick:
+                row.disconnect(item.watch)
+        factory = Gtk.SignalListItemFactory()
+        for signal, do in (("setup", setup), ("bind", bind), ("unbind", unbind)):
+            factory.connect(signal, do)
+        return factory
+
     def choice(self, name, title, options, subtitle="", act=None, show=False):
         if name == "language":
             now = self.prefs[name] or Config.load().whisper_language  # config.toml, when nothing was picked here
             if now and now not in dict(options):
                 options = (*options, (now, f"Other ({now})"))
         values = [value for value, _ in options]
+        longest = max(len(words) for _, words in options)
         row = Adw.ComboRow(title=title, subtitle=subtitle, model=Gtk.StringList.new([words for _, words in options]))
+        if longest > 20:  # GTK's own list cuts off longer names
+            row.set_factory(self.names(row, longest))
+            row.set_list_factory(self.names(row, longest, tick=True))
 
         def saved():
             value = self.prefs[name]

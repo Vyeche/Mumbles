@@ -8,7 +8,8 @@ import cairo
 import numpy as np
 
 ART = Path(__file__).resolve().parents[1] / "assets" / "byte"
-for folder in (ART, ART / "bear-scarf", ART / "bear-bow", ART / "bear-hat", ART / "bear-suit"):
+for folder in (ART, *(ART / name for name in ("bear-scarf", "bear-bow", "bear-hat", "bear-suit", "bear-black", "bear-black-red", "halloween",
+                                              "leather-jacket"))):
     packed = {}
     for path in sorted(folder.glob("byte-*.png")):
         drawing = cairo.ImageSurface.create_from_png(str(path))

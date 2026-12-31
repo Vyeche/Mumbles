@@ -10,6 +10,7 @@ WALK = ("byte-5", "byte-6", "byte-7", "byte-8")
 STRIDE = 10          # pixels walked per drawing
 LEAP = 13.5          # the leaping drawing's feet are this far above its floor, so it is drawn lower
 GRAVITY = 1000
+HOPS = {"scarf": 1, "leather-jacket": 0.54}  # how fast a hop begins; the others 0.76, so there is room for ears or tall hair
 
 
 def ease(x):
@@ -137,7 +138,7 @@ class Byte:
         if self.hops and self.t > self.hops[0] and self.lift <= 0 and not walking and not self.changing:
             self.hops.pop(0)
             self.sprung = True
-            self.rise = (150 if self.landed else 220) * (1 if self.wears == "scarf" else 0.76)  # room for the ears
+            self.rise = (150 if self.landed else 220) * HOPS.get(self.wears, 0.76)
             self.squash.velocity = -3.2
         if self.rise or self.lift > 0:
             self.lift += self.rise * dt
