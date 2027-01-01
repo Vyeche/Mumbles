@@ -235,7 +235,10 @@ class Door:
                 answer = " ".join(answer.split())  # one line, whatever was said
                 client.sendall((f"{word}\t{answer}" if answer else word).encode() + b"\n")
             except UnicodeDecodeError:
-                client.sendall(b"unreadable\n")
+                try:
+                    client.sendall(b"unreadable\n")
+                except OSError:
+                    pass  # it has left already
             except OSError:
                 pass
             except Exception as e:

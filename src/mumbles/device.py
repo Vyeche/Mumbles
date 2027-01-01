@@ -24,6 +24,7 @@ MOD_SUPER = 0x08
 SCANCODE_H = 0x0B
 LONG_PUSH_SECONDS = 0.4
 HOLD_AGAIN_SECONDS = 1.0  # between two tries to hold the keypad
+NOT_ALLOWED_SECONDS = 30  # and when no virtual keyboard may be made: that takes install.sh, so there is no hurry
 
 try:
     import evdev
@@ -123,6 +124,12 @@ class AU05Device:
         self._hold_keyboard()
         self._hold_knob()
 
+    def _wait_longer(self, held):
+        """The keypad was free, but no virtual keyboard may be made. Holding and letting go of the keypad
+        every second could lose a key press, so the next try comes much later."""
+        if held:
+            self.hold_at = time.monotonic() + NOT_ALLOWED_SECONDS
+
     def _warn_once(self, words, why):
         if words not in self.warned:
             self.warned.add(words)
@@ -142,14 +149,14 @@ class AU05Device:
                     or evdev.ecodes.KEY_H not in keys or not dev.name.endswith("Keyboard"):
                 dev.close()
                 continue
-            out = None
+            held = False
             try:
+                dev.grab()  # first: a virtual keyboard that comes and goes at every try would bother the desktop
+                held = True
                 out = evdev.UInput({evdev.ecodes.EV_KEY: keys}, name="mumbles-keypad")
-                dev.grab()
             except Exception as e:
                 self._warn_once("Could not hold the keypad's keyboard, so the mic key may still switch windows", e)
-                if out:
-                    out.close()
+                self._wait_longer(held)
                 dev.close()
                 return
             self.kbd, self.kbd_out = dev, out
@@ -170,15 +177,15 @@ class AU05Device:
                     or not dev.name.endswith("Mouse"):
                 dev.close()
                 continue
-            caps, out = dev.capabilities(), None
+            caps, held = dev.capabilities(), False
             try:
+                dev.grab()
+                held = True
                 out = evdev.UInput({t: caps[t] for t in (ec.EV_KEY, ec.EV_REL) if t in caps},
                                    name="mumbles-knob")
-                dev.grab()
             except Exception as e:
                 self._warn_once("Could not hold the knob, so it only scrolls", e)
-                if out:
-                    out.close()
+                self._wait_longer(held)
                 dev.close()
                 return
             self.mouse, self.mouse_out = dev, out
@@ -253,6 +260,7 @@ class AU05Device:
                     pass
         self.kbd = self.kbd_out = self.mouse = self.mouse_out = None
         self.hold_at = 0.0
+        self.warned.clear()  # plugged in again, it may be said again
 
     def connect(self) -> bool:
         self.close()

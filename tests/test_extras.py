@@ -12,6 +12,7 @@ import threading
 import time
 import subprocess
 import unittest
+from unittest import mock
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -156,6 +157,7 @@ class Settings(unittest.TestCase):
         path.write_text("{half")
         self.assertEqual(mumbles["meter"], "hearts")
         self.assertEqual(clean({"meter": "lasers", "byte": "yes", "language": "../x", "extra": 1}), DEFAULTS)
+        self.assertEqual(clean({"language": "日本"}), DEFAULTS, "speech knows only codes like en")
 
     def test_badge_colours_save_and_keep_the_words_easy_to_read(self):
         path = self.folder / "prefs.json"
@@ -607,6 +609,52 @@ class Looks(unittest.TestCase):
         fresh.show(main.MSG_READY)
         self.assertEqual(fresh.byte.wears, "bear-bow", "no changing in view at the start")
 
+    def test_damaged_drawings_dont_stop_mumbles(self):
+        prefs, art = Prefs(None), badge_look.Scene._art
+        prefs["outfit"] = "bear-hat"
+        badge_look.Scene._art = {}
+        self.addCleanup(setattr, badge_look.Scene, "_art", art)
+        real = badge_look.drawings
+        folder = Path(tempfile.mkdtemp())
+        (folder / "byte.npz").write_bytes(b"half a file")
+        for broken in (folder, folder / "missing"):
+            badge_look.Scene._art = {}
+            with mock.patch("mumbles.badge_look.drawings", lambda o: broken if o == "bear-hat" else real(o)), \
+                    self.assertLogs("mumbles.badge", "WARNING"):
+                scene = badge_look.Scene(prefs)
+            scene.show(main.MSG_READY)
+            self.assertEqual(scene.byte.wears, "scarf")
+            scene.frame()
+
+    def test_a_badge_whose_panel_opens_late_still_begins_at_the_beginning(self):
+        now = [0.0]
+        scene = badge_look.Scene(Prefs(None), clock=lambda: now[0])
+        scene.show(main.MSG_READY)
+        now[0] += 0.4  # kitty was still starting the panel
+        scene.frame()
+        self.assertLess(scene.solid, 0.2, "it fades in; it doesn't pop in nearly done")
+
+    def test_byte_fades_when_switched_while_the_badge_shows(self):
+        now, prefs = [0.0], Prefs(None)
+        scene = badge_look.Scene(prefs, clock=lambda: now[0])
+        scene.show(main.MSG_READY)
+        seen = []
+        for n in range(90):
+            if n == 60:
+                prefs["byte"] = False
+            now[0] += 1 / 60
+            scene.frame()
+            seen.append(scene.there)
+        self.assertEqual((seen[59], seen[-1]), (1.0, 0.0))
+        self.assertGreater(len({x for x in seen[59:] if 0 < x < 1}), 8, "in many small steps")
+        soft = [1 - badge_look.ease(1 - x) for x in seen[59:]]  # as it is drawn on the way out
+        self.assertLess(max(a - b for a, b in zip(soft, soft[1:])), 0.2, "no step is a jump")
+        prefs["animations"] = False
+        prefs["byte"] = True
+        now[0] += 1 / 60
+        scene.frame()
+        self.assertEqual(scene.there, 1.0, "at once when movement is off")
+
     def test_the_next_badge_starts_in_the_outfit_worn_before(self):
         """Not in the first one ever loaded, while the new one is still being read."""
         now, prefs = [0.0], Prefs(None)
@@ -856,6 +904,15 @@ class Slips(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()):
                 config = Config.load(str(path))
             self.assertEqual((config.whisper_mode, config.key_delay), (right, Config().key_delay))
+        path.write_text('sample_rate = "abc"\n[whisper]\nlanguage = 5\nlocal_model_size = 7\napi_url = 3\n'
+                        '[hardware]\nproduct_id = 1.5\n[typing]\nappend_space = "false"\n')
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            config = Config.load(str(path))
+        self.assertEqual(config, Config(), "each falls back to the usual")
+        self.assertNotIn("abc", said.getvalue())
+        path.write_text('sample_rate = 48000\n[whisper]\nlanguage = "de"\n[hardware]\nvendor_id = "fff1"\n[typing]\nkey_delay = 0\n')
+        config = Config.load(str(path))
+        self.assertEqual((config.sample_rate, config.whisper_language, config.vendor_id, config.key_delay), (48000, "de", 0xfff1, 0))
 
 
 if __name__ == "__main__":

@@ -46,9 +46,37 @@ class TakeBack(unittest.TestCase):
 
     def test_old_phrases_stay(self):
         self.rig.say("old.")
-        self.rig.app.typed = [(time.monotonic() - 200, 5, None)]
+        self.rig.app.typed = [(time.monotonic() - 200, 5, None, None)]
         self.rig.tap(ec.KEY_ESC)
         self.assertEqual(self.rig.keys.text, "mine old. ")
+
+    def test_x_while_a_phrase_that_types_nothing_is_worked_out_keeps_the_one_before(self):
+        """The phrase on its way was meant. When nothing comes of it, the older one must stay."""
+        self.rig.say("old.")
+        go = threading.Event()
+        for words, stays in (("", "mine old. "), ("♪", "mine old. "), ("new.", "mine old. ")):
+            go.clear()
+            self.rig.app.transcriber = NS(transcribe=lambda *a, **k: go.wait(2) and words)
+            self.rig.app.toggle()
+            self.rig.app.toggle()
+            time.sleep(0.05)
+            self.rig.tap(ec.KEY_ESC)
+            go.set()
+            self.rig.app.worker.join(2)
+            self.assertEqual(self.rig.keys.text, stays, repr(words))
+        go.clear()
+        self.rig.app.transcriber = NS(transcribe=lambda *a, **k: go.wait(2) and "")
+        self.rig.app.toggle()
+        self.rig.app.toggle()
+        time.sleep(0.05)
+        self.rig.tap(ec.KEY_ESC)
+        self.rig.tap(ec.KEY_ESC)  # pressing twice while waiting still means that phrase
+        go.set()
+        self.rig.app.worker.join(2)
+        self.assertEqual(self.rig.keys.text, "mine old. ")
+        self.rig.tap(ec.KEY_ESC)  # and with nothing on its way, it is the last phrase as before
+        self.rig.app.worker.join(2)
+        self.assertEqual(self.rig.keys.text, "mine ")
 
     def test_cancels_while_talking(self):
         self.rig.app._start_recording()
@@ -108,10 +136,44 @@ class Keys(unittest.TestCase):
             tries.append(1)
             raise PermissionError("no uinput")
         node = NS(info=NS(vendor=0xfff1, product=0x00dd), name="Vibe Keyboard", close=lambda: None,
-                  capabilities=lambda: {ec.EV_KEY: [ec.KEY_H]})
+                  capabilities=lambda: {ec.EV_KEY: [ec.KEY_H]}, grab=lambda: None)
         with self.assertLogs("mumbles.device", "WARNING") as said:
             self.assertTrue(self.run_for(1.3, list_devices=lambda: ["x"], InputDevice=lambda _: node, UInput=no))
-        self.assertEqual((len(tries), len(said.output)), (2, 1))
+        self.assertEqual((len(tries), len(said.output)), (1, 1), "once, then much later: each try lets go of the keypad")
+
+    def test_a_keypad_held_by_another_program_makes_no_keyboards(self):
+        """Else a virtual keyboard would come and go once a second, for the whole desktop to see."""
+        made = []
+
+        def busy():
+            raise OSError(16, "Device or resource busy")
+        node = NS(info=NS(vendor=0xfff1, product=0x00dd), name="Vibe Keyboard", close=lambda: None,
+                  capabilities=lambda: {ec.EV_KEY: [ec.KEY_H]}, grab=busy)
+        with self.assertLogs("mumbles.device", "WARNING") as said:
+            self.assertTrue(self.run_for(1.3, list_devices=lambda: ["x"], InputDevice=lambda _: node,
+                                         UInput=lambda *_, **__: made.append(1)))
+        self.assertEqual((made, len(said.output)), ([], 1))
+
+    def test_a_busy_keypad_is_tried_every_second(self):
+        tries = []
+
+        def busy():
+            tries.append(1)
+            raise OSError(16, "Device or resource busy")
+        node = NS(info=NS(vendor=0xfff1, product=0x00dd), name="Vibe Keyboard", close=lambda: None,
+                  capabilities=lambda: {ec.EV_KEY: [ec.KEY_H]}, grab=busy)
+        with self.assertLogs("mumbles.device", "WARNING"):
+            self.assertTrue(self.run_for(1.3, list_devices=lambda: ["x"], InputDevice=lambda _: node))
+        self.assertEqual(len(tries), 2)
+
+    def test_says_it_again_after_plugging_in_again(self):
+        device = AU05Device()
+        with self.assertLogs("mumbles.device", "WARNING") as said:
+            device._warn_once("Could not hold it", "busy")
+            device._warn_once("Could not hold it", "busy")
+            device.close()
+            device._warn_once("Could not hold it", "busy")
+        self.assertEqual(len(said.output), 2)
 
     def test_unplugged_while_looking_for_it(self):
         def gone():

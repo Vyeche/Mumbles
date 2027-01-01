@@ -60,7 +60,7 @@ def clean(data) -> dict:
         elif name in CHOICES:
             fits = value in CHOICES[name]
         elif name == "language":
-            fits = isinstance(value, str) and (value in ("", "auto") or 2 <= len(value) <= 3 and value.isalpha())
+            fits = isinstance(value, str) and (value in ("", "auto") or 2 <= len(value) <= 3 and value.isascii() and value.isalpha())
         else:
             fits = isinstance(value, bool)
         if fits:

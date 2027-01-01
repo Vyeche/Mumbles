@@ -96,7 +96,7 @@ class MumblesApp:
                                  **self.device_handlers())
 
     def reset_state(self):
-        self.typed = []  # (time, number of characters, NineLives tab) for each phrase, never the words
+        self.typed = []  # (time, number of characters, NineLives tab, its worker) for each phrase, never the words
         self.questions = Questions(self.badge, lambda: not self._busy() and not (self.battery and self.battery.up()),
                                    lambda: self.prefs["questions"], lambda: self.sounds.play("typed"))
         self.lights, self.glowing = None, False  # the key's own lights, once Mumbles runs
@@ -169,7 +169,10 @@ class MumblesApp:
             self.badge.show(MSG_CANCELLED, 1)
             self.usage.count("cancelled")
             return
-        self._line_up(self._undo_worker, self.spoken)
+        # A phrase still being worked out is the one meant, however often ✗ is pressed meanwhile.
+        # If it types nothing, the one before it stays
+        aimed = self.phrase if self.phrase and self.phrase.is_alive() else None
+        self._line_up(self._undo_worker, self.spoken, aimed)
 
     def _line_up(self, work, *args):
         """Phrases and taking them back happen in the order they were asked for. Each waits for the one before."""
@@ -180,7 +183,7 @@ class MumblesApp:
             if work != self._undo_worker:
                 self.phrase = worker
 
-    def _undo_worker(self, before, spoken):
+    def _undo_worker(self, before, spoken, aimed=None):
         if before:
             before.join()
         with self.processing_lock:
@@ -189,7 +192,10 @@ class MumblesApp:
             if not self.typed:
                 logger.info("Nothing recent to delete.")
                 return
-            _, count, tab = self.typed.pop()
+            if aimed and self.typed[-1][3] is not aimed:
+                logger.info("That phrase typed nothing, so nothing is deleted.")
+                return
+            _, count, tab, _ = self.typed.pop()
             logger.info(f"Deleting the last phrase ({count} characters).")
             if tab and self.ninelives.active() != tab:
                 self.ninelives.erase(tab, count)  # Backspace would land in another window
@@ -486,7 +492,7 @@ class MumblesApp:
             if not count:
                 return "stuck"
             if count:
-                self.typed.append((awake_or_not(), count, tab))
+                self.typed.append((awake_or_not(), count, tab, threading.current_thread()))
                 self.phrases += 1
                 self.usage.count("phrases")
                 if elsewhere:

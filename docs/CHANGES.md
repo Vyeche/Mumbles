@@ -46,6 +46,14 @@ Mumbles started from [OmiroAI/ulanzi-vibekey](https://github.com/OmiroAI/ulanzi-
 - Trying on Byte's outfits takes a quarter of the memory it did.
 - In the settings: the question about counting folds away smoothly, Outfit and Bedtime are grey while Byte is off, the counts follow along while you look at them, and with "Move around" off Byte no longer waves for ever.
 
+**Fixed after 0.5.2**
+- ✗ pressed while a phrase was still "Working on it…" erased the phrase before it when the new one typed nothing. Now the older phrase stays.
+- A keypad that another program holds no longer makes a virtual keyboard come and go once a second.
+- The badge fades in from the start also when its panel opens late, and Byte fades when "Stand on the badge" is switched while the badge shows.
+- Damaged drawings for an outfit no longer stop Mumbles: Byte wears the red scarf then. A faint stray dot above one walking drawing is gone.
+- A damaged note about the key's lights, or a language that is no language code, is ignored.
+- A wrong kind of value in `config.toml`, such as `sample_rate = "abc"`, falls back to the usual one instead of losing every phrase.
+
 **Different defaults:** speech is handled on this computer, on the processor, with the `large-v3-turbo` model.
 
 **Left out:** the Windows and Mac packaging, the `.deb`, and the background service.
