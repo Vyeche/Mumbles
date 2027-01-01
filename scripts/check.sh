@@ -12,7 +12,8 @@ bad() { echo "FAILED: $1"; [ -z "${2:-}" ] || printf '%s\n' "$2" | sed 's/^/  /'
 for script in install.sh mumbles; do sh -n "$script" || bad "$script: shell syntax"; done
 for script in scripts/*.sh; do bash -n "$script" || bad "$script: shell syntax"; done
 
-files() { git ls-files --cached --others --exclude-standard | while IFS= read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done; }
+# -z: else a name with an accent, a tab or a quote comes in quotes, and the file would be skipped
+files() { git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do [ -f "$f" ] && printf '%s\0' "$f"; done; }
 hits="$(files | xargs -0 grep -nIE '/home/[a-z][a-z0-9_-]+/|/Users/[A-Za-z]' -- | grep -v '^scripts/check.sh:' || true)"
 [ -z "$hits" ] || bad "someone's home folder is in the files" "$hits"
 # Passwords and keys: only the file and line are shown, never the find itself

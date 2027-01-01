@@ -97,7 +97,8 @@ class Glow(unittest.TestCase):
 
     def test_a_damaged_note_is_no_problem(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        for note in ("[2,", "[2, 2]", "{}", '{"mode": 9, "bright": 7}', '{"mode": 1, "bright": "x"}'):
+        for note in ("[2,", "[2, 2]", "{}", '{"mode": 9, "bright": 7}', '{"mode": 1, "bright": "x"}',
+                     '{"mode": 1.0, "bright": 7}', '{"mode": true, "bright": 7}'):
             self.key.does = [1, 15]
             self.path.write_text(note)
             self.lamp()

@@ -3,6 +3,7 @@
 A Scene works out one picture after another. The words are kitty's own text; everything behind
 them is one see-through picture. badge.py puts both on screen.
 """
+import logging
 import math
 import random
 import threading
@@ -14,6 +15,7 @@ import numpy as np
 from mumbles.actor import Byte, Spring, ease
 from mumbles.prefs import drawings
 
+logger = logging.getLogger("mumbles.badge")
 FRAME = 1 / 60   # seconds between two pictures while something moves
 CALM = 1 / 15    # and while Byte only breathes
 METER = 19       # hearts or stars in the sound meter
@@ -203,10 +205,14 @@ class Scene:
         self.lock = threading.RLock()
         self.canvas = Canvas(scale)
         self.fetching = None  # the outfit being read from disk
-        self._fetch(prefs["outfit"])
+        try:
+            self._fetch(prefs["outfit"])
+        except (OSError, ValueError, KeyError) as e:  # its drawings are missing or damaged: typing matters more
+            logger.warning(f"Byte's {prefs['outfit']} drawings can't be read, so it's the red scarf: {type(e).__name__}")
+            self._fetch("scarf")
         self.msg = self.byte = None
         self._reset()
-        self.last, self.picture = 0.0, None
+        self.last, self.picture, self.first = 0.0, None, False
 
     def _fetch(self, outfit):
         if outfit not in Scene._art:
@@ -246,6 +252,7 @@ class Scene:
         self.solid = self.metered = self.dust = 0.0  # how far the box, the meter and the confetti have faded in
         self.pill = ""              # the bubble's words, kept until it has faded
         self.leaving = False
+        self.there = float(self.prefs["byte"])  # how far Byte has faded in, when that is switched while the badge shows
         self.colours = LOOKS["night"]
         self.confetti, self.thrown = [], 0.0  # and how long ago it was thrown
 
@@ -255,7 +262,7 @@ class Scene:
             fresh = self.msg is None
             if fresh:
                 self._reset()
-                self.last = self.clock()
+                self.last, self.first = self.clock(), True
             self.old, self.bar = ([], None) if fresh else (self._rows(), self._bar())
             if not any(clear > 0.05 for _, _, clear in self.old):
                 self.old = []
@@ -331,11 +338,13 @@ class Scene:
                 return self.picture or (self.canvas.bytes(), "", CALM)  # it has just left, maybe on another screen
             if self.picture and now - self.last < FRAME * 0.6:
                 return self.picture  # another screen just asked
+            if self.first:  # its panel may have taken a while to open: begin at the beginning, not a tenth of a second in
+                self.last, self.first = now - FRAME, False
             seconds, self.last = min(0.1, max(0.0, now - self.last)), now
             moves = self._moves()
             self._move(seconds, moves)
             self._paint(moves)
-            calm = self.byte.quiet and self.t > 1 and not self.msg.meter and not self.leaving
+            calm = self.byte.quiet and self.t > 1 and not self.msg.meter and not self.leaving and self.there in (0.0, 1.0)
             self.picture = self.canvas.bytes(), self._words(moves), CALM if calm or not moves else FRAME
             return self.picture
 
@@ -350,6 +359,7 @@ class Scene:
         def fade(value, on, up, down):
             return min(1.0, value + seconds / up) if on else max(0.0, value - seconds / down)
         self.solid = fade(self.solid, not self.leaving or self.t < 0.05, 0.12, 0.15)
+        self.there = fade(self.there, self.prefs["byte"], 0.3, 0.3) if moves else float(self.prefs["byte"])
         if not self.old or self.t >= OLD or not self.msg.meter:
             self.metered = fade(self.metered, self.msg.meter and not self.leaving, 0.15, OLD)
         if self.msg.byte != "tada" or self.leaving:
@@ -405,14 +415,15 @@ class Scene:
             w, h = (len(self.pill) + 2) * CELL[0], 33
             paper.box(w / 2 * (1 - big), 45 + h / 2 * (1 - big), w * big, h * big, 12, mix(back, text, 0.25), seen * there)
             paper.box(w / 2 * (1 - big) + 1, 46 + h / 2 * (1 - big), w * big - 2, h * big - 2, 11, back, seen * there)
-        if self.prefs["byte"]:
+        if self.there > 0:
+            there = ease(self.there) if self.prefs["byte"] else 1 - ease(1 - self.there)  # soft at the end, both ways
             up = byte.up.value
             floor = TOP + 5 - byte.height + (1 - up) * 128
             front = TOP + 7 * min(1.0, max(0.0, (up - 0.6) / 0.35))  # the feet come over the edge last
             if up > 0.9:
                 air = 1 - min(0.6, byte.lift / 40)
-                paper.shade(byte.x, TOP + 4, 27 * air, 5 * air, 0.3 * air)
-            paper.drawing(*self._art[byte.wears][byte.drawing], byte.x, floor, byte.shape, byte.lean.value, min(1, seen * 2),
+                paper.shade(byte.x, TOP + 4, 27 * air, 5 * air, 0.3 * air * there)
+            paper.drawing(*self._art[byte.wears][byte.drawing], byte.x, floor, byte.shape, byte.lean.value, min(1, seen * 2) * there,
                           until=front if up < 0.97 else None)
 
     def _pill_seen(self) -> float:

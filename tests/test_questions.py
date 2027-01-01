@@ -119,7 +119,7 @@ class Asking(unittest.TestCase):
         self.assertEqual(self.rig.keys.text, "Yes, merge it. ")
 
     def test_x_skips_and_leaves_the_last_phrase(self):
-        self.app.typed = [(time.monotonic(), 5, None)]
+        self.app.typed = [(time.monotonic(), 5, None, None)]
         s = self.ask()
         self.until("Claude asks")
         self.rig.tap(ec.KEY_ESC)

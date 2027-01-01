@@ -217,7 +217,7 @@ class Lights:
             was = [note["mode"], note["bright"]]
         except (ValueError, KeyError, TypeError):  # cut short by a crash
             was = FACTORY
-        if was[0] not in (0, 1, 2) or type(was[1]) is not int or not 0 <= was[1] <= 20:
+        if type(was[0]) is not int or was[0] not in (0, 1, 2) or type(was[1]) is not int or not 0 <= was[1] <= 20:
             was = FACTORY
         where = self.find()
         if not where:

@@ -150,6 +150,16 @@ class Config:
         if isinstance(delay, bool) or not isinstance(delay, (int, float)) or not 0 <= delay <= 1:
             data.pop("key_delay", None)
 
+        # A wrong kind of value, such as sample_rate = "abc", would lose every phrase later: the default instead
+        usual = cls()
+        for name in [n for n in data if n in cls.__dataclass_fields__ and data[n] is not None]:
+            kind = type(getattr(usual, name)) if getattr(usual, name) is not None else str
+            value = data[name]
+            fits = type(value) is kind or kind is float and type(value) is int
+            if not fits or kind is int and value <= 0:
+                print(f"[WARN] {name} in the settings file isn't understood: using the usual", file=sys.stderr)
+                del data[name]
+
         # Filter to only valid fields
         valid_keys = cls.__dataclass_fields__.keys()
         cleaned_data = {k: v for k, v in data.items() if k in valid_keys and v is not None}
