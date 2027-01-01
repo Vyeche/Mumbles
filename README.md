@@ -41,6 +41,8 @@ Made and tested on **Pop!_OS 24.04 with COSMIC**. Other Linux desktops may work,
 
 You need Linux with Wayland, PipeWire, [uv](https://docs.astral.sh/uv/), and kitty for the on-screen badge. Use [kitty's own installer](https://sw.kovidgoyal.net/kitty/binary/): the one from your package manager may be too old to show the badge. Without the badge, everything but the questions from AI agents still works. Downloads come to about 2 GB.
 
+You also need git and a C compiler, because one small part is built on your computer. On Pop!_OS, Ubuntu or Debian: `sudo apt install git build-essential python3-dev`.
+
 ```
 git clone https://github.com/Vyeche/Mumbles.git
 cd Mumbles
