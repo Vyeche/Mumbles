@@ -6,6 +6,19 @@ set -e
 cd "$(dirname "$(readlink -f "$0")")"
 command -v uv >/dev/null || { echo "Please install uv first: https://docs.astral.sh/uv/" >&2; exit 1; }
 [ -x .venv/bin/python ] || uv venv -q --python 3.12 .venv
+# One package, evdev, comes as source code and is built here. Say what is missing before it fails with a page of errors.
+if ! .venv/bin/python -c 'import evdev' 2>/dev/null; then
+  built=$(mktemp)
+  set -- $(.venv/bin/python -c 'import sysconfig as s; print((s.get_config_var("CC") or "cc").split()[0], s.get_path("include"))')
+  if ! printf '#include <Python.h>\n#include <linux/input.h>\n' | "${CC:-$1}" -I"$2" -x c -c -o "$built" - 2>/dev/null; then
+    rm -f "$built"
+    echo "Mumbles needs a C compiler to install. Paste the line for your system, then run ./install.sh again:" >&2
+    echo "  Pop!_OS, Ubuntu, Debian:  sudo apt install build-essential python3-dev" >&2
+    echo "  Fedora:                   sudo dnf install gcc python3-devel" >&2
+    exit 1
+  fi
+  rm -f "$built"
+fi
 uv pip install -q --python .venv/bin/python -r requirements.lock
 echo "Getting the speech model (only the first time)..."
 HF_HUB_DISABLE_TELEMETRY=1 PYTHONPATH=src .venv/bin/python -c "
