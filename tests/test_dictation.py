@@ -1,8 +1,11 @@
+import os
 import sys
+import threading
 import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
+from unittest import mock
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parents[1] / "src")]
 
@@ -77,6 +80,43 @@ class Keys(unittest.TestCase):
         device, seen = self.packets("0308000b0000000000")
         device.close()
         self.assertEqual(seen, [("down", "voice"), ("up", "voice")])
+
+    def run_for(self, seconds, **evdev):
+        """The device loop with a key that reports all the time, and this in place of evdev's own."""
+        device = AU05Device()
+        device.is_linux, device.connect = True, lambda: False
+        device.hidraw1_fd, reports = os.pipe()
+        self.addCleanup(os.close, reports)
+        self.addCleanup(device.stop)
+        with mock.patch.multiple("mumbles.device.evdev", **evdev):
+            loop = threading.Thread(target=device.run, daemon=True)
+            loop.start()
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                os.write(reports, b"\x02" + bytes(8))
+                time.sleep(0.01)
+            alive, device.running = loop.is_alive(), False
+            os.write(reports, b"\x02" + bytes(8))
+            loop.join(2)
+        return alive
+
+    def test_a_keypad_that_cant_be_held_is_no_trouble(self):
+        """It is tried now and then, not at every report, and said once."""
+        tries = []
+
+        def no(*_, **__):
+            tries.append(1)
+            raise PermissionError("no uinput")
+        node = NS(info=NS(vendor=0xfff1, product=0x00dd), name="Vibe Keyboard", close=lambda: None,
+                  capabilities=lambda: {ec.EV_KEY: [ec.KEY_H]})
+        with self.assertLogs("mumbles.device", "WARNING") as said:
+            self.assertTrue(self.run_for(1.3, list_devices=lambda: ["x"], InputDevice=lambda _: node, UInput=no))
+        self.assertEqual((len(tries), len(said.output)), (2, 1))
+
+    def test_unplugged_while_looking_for_it(self):
+        def gone():
+            raise FileNotFoundError("just unplugged")
+        self.assertTrue(self.run_for(0.2, list_devices=gone), "the loop must go on")
 
 
 class Text(unittest.TestCase):

@@ -204,7 +204,7 @@ class Scene:
         self.canvas = Canvas(scale)
         self.fetching = None  # the outfit being read from disk
         self._fetch(prefs["outfit"])
-        self.msg = None
+        self.msg = self.byte = None
         self._reset()
         self.last, self.picture = 0.0, None
 
@@ -226,13 +226,14 @@ class Scene:
     def _measure(art):
         """The drawing, how far it reaches to either side, and how tall it is, in badge pixels."""
         rows, columns = np.nonzero(art[..., 3])
-        return (art.astype(np.float32), max(150 - columns.min(), columns.max() - 150) / 2 + 1,
+        return (art, max(150 - columns.min(), columns.max() - 150) / 2 + 1,
                 (270 - rows.min()) / 2 + 1)
 
     def _reset(self):
         """Nothing is on screen: the next message unfolds from its title."""
+        before = self.byte.wears if self.byte else next(iter(Scene._art))
         self.byte = Byte(HOME, 78)
-        self.byte.wants = next(iter(Scene._art), self.byte.wants)  # drawings that are there, until the chosen ones are
+        self.byte.wants = before  # until the chosen drawings are there
         self._dress()
         self.byte.wears = self.byte.wants
         self.height = Spring(12, 21, 0.78)
