@@ -54,6 +54,7 @@ class Byte(Gtk.DrawingArea):
     def __init__(self, prefs):
         super().__init__(accessible_role=Gtk.AccessibleRole.IMG, content_width=190, content_height=158, halign=Gtk.Align.CENTER)
         self.prefs, self.clicks, self.last = prefs, 0, 0
+        self.began = None  # when it began what it does now
         self.actor = actor.Byte(95)
         self.actor.wears = self.actor.wants = prefs["outfit"]
         self.actor.up.goal = self.actor.up.value = 1.0
@@ -71,16 +72,18 @@ class Byte(Gtk.DrawingArea):
 
     def do(self, act):
         self.actor.do(act)
+        self.began = None
         self.queue_draw()
 
     def watch(self, x):
         """Looks to the side the pointer is on. x is counted from Byte's middle."""
-        self.actor.look = 0 if abs(x) < 60 else (1 if x > 0 else -1)
+        self.actor.look = 0 if abs(x) < 60 or not self.moves() else (1 if x > 0 else -1)
 
     def tick(self, _widget, clock):
         now, moves = clock.get_frame_time() / 1e6, self.moves()
-        if self.actor.does != "stand" and self.actor.t > 2.4 and moves:
-            self.actor.do("stand")
+        self.began = self.began or now
+        if self.actor.does != "stand" and now - self.began > 2.4:
+            self.do("stand")  # also when it keeps still: it would wave for ever
         if self.actor.does == "stand" and self.actor.t > 9:
             self.actor.t = 5.0  # it stays awake here
         # Only breathing: 20 pictures a second are plenty. Hidden windows don't tick at all.
@@ -151,22 +154,22 @@ class Window(Adw.ApplicationWindow):
         pointer.connect("motion", lambda _, x, y: self.byte.watch(x - self.get_width() / 2))
         pointer.connect("leave", lambda *_: self.byte.watch(0))
         self.add_controller(pointer)
-        self.hello = Gtk.Label(css_classes=["title-2"], wrap=True)
-        self.state = Gtk.Label(css_classes=["dim-label"], wrap=True)
+        self.hello = Gtk.Label(css_classes=["title-2"], wrap=True, justify=Gtk.Justification.CENTER)
+        self.state = Gtk.Label(css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER)
         for part in (self.byte, self.hello, self.state):
             box.append(part)
+        self.asking = None
+        if self.prefs["usage"] is None:
+            self.asking = Gtk.Revealer(child=self.question(), reveal_child=True)
+            self.asking.connect("notify::child-revealed", lambda *_: self.asking.set_visible(False))
+            box.append(self.asking)
         top.add(box)
         page.add(top)
 
-        self.asking = None
-        if self.prefs["usage"] is None:
-            self.asking = self.question()
-            page.add(self.asking)
-
         talking = Adw.PreferencesGroup(title="Talking")
         page.add(talking)
-        talking.add(self.choice("language", "Language you speak", LANGUAGES,
-                                "Picking one is about twice as fast"))
+        self.language = self.choice("language", "Language you speak", LANGUAGES, "Picking one is about twice as fast")
+        talking.add(self.language)
         ninelives = bool(glob.glob(SOCKETS))  # those choices mean nothing without it
         if ninelives:
             talking.add(self.switch("right_tab", "Go back to NineLives",
@@ -186,11 +189,14 @@ class Window(Adw.ApplicationWindow):
         fun = Adw.PreferencesGroup(title="Byte")
         page.add(fun)
         fun.add(self.switch("byte", "Stand on the badge", act="wave", show=True))
-        fun.add(self.choice("outfit", "Outfit", OUTFITS, act="wave", show=True))
+        self.outfit = self.choice("outfit", "Outfit", OUTFITS, act="wave", show=True)
+        fun.add(self.outfit)
         fun.add(self.switch("animations", "Move around", "Off keeps Byte and the badge still", act="poke", show=True))
         fun.add(self.switch("sounds", "Sounds", "Soft notes when it listens, types or takes back"))
         fun.add(self.switch("celebrate", "Celebrate", "A little party after 10, 25, 50, 100 phrases", act="tada"))
-        fun.add(self.switch("bedtime", "Bedtime", "Byte gets drowsy after 11 in the evening", act="sleepy"))
+        self.bedtime = self.switch("bedtime", "Bedtime", "Byte gets drowsy after 11 in the evening", act="sleepy")
+        fun.add(self.bedtime)
+        self.only_with_byte()
 
         agents = Adw.PreferencesGroup(title="AI agents", description="Your answer goes to the agent that asked, which may "
                                       "send it on to its AI service.")
@@ -231,8 +237,13 @@ class Window(Adw.ApplicationWindow):
     def wear(self, manager, *_):
         self.styles.load_from_string(STYLE + (DARK if manager.get_dark() else LIGHT))
 
+    def only_with_byte(self):
+        """These change nothing on the badge while Byte isn't there."""
+        for row in (self.outfit, self.bedtime):
+            row.set_sensitive(self.prefs["byte"])
+
     def question(self):
-        group = Adw.PreferencesGroup(title="May Mumbles count how it's used?",
+        group = Adw.PreferencesGroup(margin_top=18, title="May Mumbles count how it's used?",
                                      description="Only numbers, like how many phrases you spoke this month. Never your "
                                      "words, voice or window names. They stay on this computer for now. You can change "
                                      "this any time under Privacy.")
@@ -259,7 +270,7 @@ class Window(Adw.ApplicationWindow):
         """Shows the names of a choice in full, in its open list with a tick at the picked one."""
         def setup(_, item):
             box = Gtk.Box(spacing=6)
-            box.append(Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=wide))
+            box.append(Gtk.Label(xalign=0 if tick else 1, ellipsize=Pango.EllipsizeMode.END, max_width_chars=wide))
             if tick:
                 box.append(Gtk.Image(icon_name="object-select-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION))
             item.set_child(box)
@@ -267,6 +278,7 @@ class Window(Adw.ApplicationWindow):
         def bind(_, item):
             box, words = item.get_child(), item.get_item()
             box.get_first_child().set_label(words.get_string())
+            box.get_first_child().set_width_chars(min(12, len(words.get_string())))  # rather wrap what stands beside it
             if tick:
                 def mark(*_):
                     box.get_last_child().set_opacity(row.get_selected_item() == words)
@@ -289,7 +301,7 @@ class Window(Adw.ApplicationWindow):
         values = [value for value, _ in options]
         longest = max(len(words) for _, words in options)
         row = Adw.ComboRow(title=title, subtitle=subtitle, model=Gtk.StringList.new([words for _, words in options]))
-        if longest > 20:  # GTK's own list cuts off longer names
+        if longest > 20 or subtitle:  # GTK's own list cuts off longer names, and any beside a long line in large text
             row.set_factory(self.names(row, longest))
             row.set_list_factory(self.names(row, longest, tick=True))
 
@@ -315,8 +327,13 @@ class Window(Adw.ApplicationWindow):
             if not value:
                 usage.forget()
             self.refresh_report()
-            if self.asking:
-                self.asking.set_visible(False)  # answered, here or under Privacy
+            if self.asking and self.asking.get_reveal_child():  # answered, here or under Privacy
+                if self.asking.get_focus_child():
+                    self.language.grab_focus()  # or the keyboard would have lost its place
+                self.asking.set_transition_duration(300 if self.byte.moves() else 0)
+                self.asking.set_reveal_child(False)
+        if name == "byte":
+            self.only_with_byte()
         if name == "questions":
             self.lights.set_sensitive(value)
         if name == "sounds" and value:
@@ -335,8 +352,9 @@ class Window(Adw.ApplicationWindow):
                 row.set_active(P.at_login())
 
     def refresh_report(self):
-        self.report.set_label(json.dumps(usage.report(), indent=2) if self.prefs["usage"]
-                              else "Nothing. Counting is off.")
+        words = json.dumps(usage.report(), indent=2) if self.prefs["usage"] else "Nothing. Counting is off."
+        if words != self.report.get_label():  # else a selection would be lost each time
+            self.report.set_label(words)
 
     def refresh_state(self):
         def look():
@@ -352,6 +370,8 @@ class Window(Adw.ApplicationWindow):
                                        else "Changes show the next time Mumbles runs")
             return False
         threading.Thread(target=look, daemon=True).start()
+        if self.shown.get_expanded():
+            self.refresh_report()
         return True
 
     def sponsor(self, *_):

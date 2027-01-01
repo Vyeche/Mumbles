@@ -41,6 +41,11 @@ Mumbles started from [OmiroAI/ulanzi-vibekey](https://github.com/OmiroAI/ulanzi-
 **Taken out in 0.5.1**
 - The brown bear snow suit. If you had picked it, Byte wears the red scarf again.
 
+**Fixed in 0.5.2**
+- Unplugging the Vibe Key at just the wrong moment could stop Mumbles. If Mumbles isn't allowed to hold the keypad, it says so once and tries once a second.
+- Trying on Byte's outfits takes a quarter of the memory it did.
+- In the settings: the question about counting folds away smoothly, Outfit and Bedtime are grey while Byte is off, the counts follow along while you look at them, and with "Move around" off Byte no longer waves for ever.
+
 **Different defaults:** speech is handled on this computer, on the processor, with the `large-v3-turbo` model.
 
 **Left out:** the Windows and Mac packaging, the `.deb`, and the background service.

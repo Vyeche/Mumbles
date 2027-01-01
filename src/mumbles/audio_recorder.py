@@ -35,7 +35,7 @@ class AudioRecorder:
         if not self._use_pw:
             return None
         try:
-            out = subprocess.check_output(["pw-link", "-o"], text=True, stderr=subprocess.DEVNULL)
+            out = subprocess.check_output(["pw-link", "-o"], text=True, stderr=subprocess.DEVNULL, timeout=2)
             for line in out.splitlines():
                 if "AU05" in line:
                     return line.split(":")[0].strip()

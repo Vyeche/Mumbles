@@ -23,6 +23,7 @@ SCANCODE_MAP = {
 MOD_SUPER = 0x08
 SCANCODE_H = 0x0B
 LONG_PUSH_SECONDS = 0.4
+HOLD_AGAIN_SECONDS = 1.0  # between two tries to hold the keypad
 
 try:
     import evdev
@@ -76,6 +77,8 @@ class AU05Device:
         self.on_holding = on_holding  # called again and again while a long push goes on
         self.push_started = None  # set while the knob is held
         self.long_push = False
+        self.hold_at = 0.0     # when to try to hold the keypad next
+        self.warned = set()    # what couldn't be held, so that is said only once
 
         self.hidraw1_fd: Optional[int] = None
         self.hidraw2_fd: Optional[int] = None
@@ -112,6 +115,19 @@ class AU05Device:
                     pass
         return nodes
 
+    def _hold(self):
+        """Holds what isn't held yet. Not at every report from the key: looking for it opens every input device."""
+        if self.kbd is not None and self.mouse is not None or time.monotonic() < self.hold_at:
+            return
+        self.hold_at = time.monotonic() + HOLD_AGAIN_SECONDS
+        self._hold_keyboard()
+        self._hold_knob()
+
+    def _warn_once(self, words, why):
+        if words not in self.warned:
+            self.warned.add(words)
+            logger.warning(f"{words}: {why}")
+
     def _hold_keyboard(self):
         """Keep the mic key's Super+H from the desktop; other keys are passed on."""
         if evdev is None or self.kbd is not None:
@@ -131,7 +147,7 @@ class AU05Device:
                 out = evdev.UInput({evdev.ecodes.EV_KEY: keys}, name="mumbles-keypad")
                 dev.grab()
             except Exception as e:
-                logger.warning(f"Could not hold the keypad's keyboard, so the mic key may still switch windows: {e}")
+                self._warn_once("Could not hold the keypad's keyboard, so the mic key may still switch windows", e)
                 if out:
                     out.close()
                 dev.close()
@@ -160,7 +176,7 @@ class AU05Device:
                                    name="mumbles-knob")
                 dev.grab()
             except Exception as e:
-                logger.warning(f"Could not hold the knob, so it only scrolls: {e}")
+                self._warn_once("Could not hold the knob, so it only scrolls", e)
                 if out:
                     out.close()
                 dev.close()
@@ -236,6 +252,7 @@ class AU05Device:
                 except Exception:
                     pass
         self.kbd = self.kbd_out = self.mouse = self.mouse_out = None
+        self.hold_at = 0.0
 
     def connect(self) -> bool:
         self.close()
@@ -356,8 +373,10 @@ class AU05Device:
                     continue
 
             if self.is_linux:
-                self._hold_keyboard()
-                self._hold_knob()
+                try:
+                    self._hold()
+                except OSError as e:  # unplugged while looking for it
+                    logger.info(f"The keypad can't be held yet: {e}")
                 fds = [fd for fd in [self.hidraw1_fd, self.hidraw2_fd] if fd is not None]
                 if self.kbd is not None:
                     fds.append(self.kbd.fd)

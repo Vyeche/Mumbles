@@ -607,6 +607,19 @@ class Looks(unittest.TestCase):
         fresh.show(main.MSG_READY)
         self.assertEqual(fresh.byte.wears, "bear-bow", "no changing in view at the start")
 
+    def test_the_next_badge_starts_in_the_outfit_worn_before(self):
+        """Not in the first one ever loaded, while the new one is still being read."""
+        now, prefs = [0.0], Prefs(None)
+        scene = badge_look.Scene(prefs, clock=lambda: now[0])
+        scene._fetch("bear-bow")
+        scene.byte.wears = "bear-bow"
+        prefs["outfit"], scene.fetching = "halloween", "halloween"  # still being read
+        art = badge_look.Scene._art
+        badge_look.Scene._art = {name: art[name] for name in ("scarf", "bear-bow")}
+        self.addCleanup(setattr, badge_look.Scene, "_art", art)
+        scene.show(main.MSG_READY)
+        self.assertEqual(scene.byte.wears, "bear-bow")
+
     def test_starting_in_a_bear_hood_and_then_changing(self):
         """The scarf's drawings aren't loaded then, so nothing may count on them."""
         keep, badge_look.Scene._art = badge_look.Scene._art, {}
