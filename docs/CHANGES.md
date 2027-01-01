@@ -53,6 +53,7 @@ Mumbles started from [OmiroAI/ulanzi-vibekey](https://github.com/OmiroAI/ulanzi-
 - Damaged drawings for an outfit no longer stop Mumbles: Byte wears the red scarf then. A faint stray dot above one walking drawing is gone.
 - A damaged note about the key's lights, or a language that is no language code, is ignored.
 - A wrong kind of value in `config.toml`, such as `sample_rate = "abc"`, falls back to the usual one instead of losing every phrase.
+- The small program that lets AI agents ask you a question is now built and tested with Blood 0.0.30.
 
 **Different defaults:** speech is handled on this computer, on the processor, with the `large-v3-turbo` model.
 

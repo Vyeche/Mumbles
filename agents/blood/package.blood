@@ -2,5 +2,5 @@ Package {
     name: "mumbles_blood"
     version: "0.1.0"
     entry: "mumbles_blood.main"
-    toolchain: "0.0.26"
+    toolchain: "0.0.30"
 }
