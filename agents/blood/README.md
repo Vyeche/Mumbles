@@ -1,5 +1,7 @@
 # mumbles-ask
 
+[![HOL Blood scan](https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fblood%2Fawesome-mumbles-ask)](https://hol.org/registry/blood-lang/awesome-mumbles-ask/trust)
+
 Lets an AI agent ask you one short question through [Mumbles](https://github.com/Vyeche/Mumbles), voice typing for the Ulanzi Vibe Key (AU05) on Linux. The question shows on a badge on your screen. You hold the mic key and answer out loud, and the agent gets your words.
 
 It is written in [Blood](https://github.com/anomalyco/blood), uses only its standard library, and needs Mumbles to be running with **Let AI agents ask me** switched on.
